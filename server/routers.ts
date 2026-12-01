@@ -1,0 +1,67 @@
+import { COOKIE_NAME } from "@shared/const";
+import { getSessionCookieOptions } from "./_core/cookies";
+import { systemRouter } from "./_core/systemRouter";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { createChannelPost, createPostReport, ensureChannelSettings, getChannelFeed, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { storagePutPublic } from "./storage";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+
+const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
+const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
+
+export const appRouter = router({
+  system: systemRouter,
+  auth: router({
+    me: publicProcedure.query(opts => opts.ctx.user),
+    logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
+    }),
+  }),
+  channel: router({
+    settings: protectedProcedure.query(() => ensureChannelSettings()),
+    feed: protectedProcedure.query(({ ctx }) => getChannelFeed(ctx.user.id)),
+    react: protectedProcedure.input(z.object({ postId: z.number().int().positive(), emoji: z.enum(allowedEmojis) }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await togglePostReaction(input.postId, ctx.user.id, input.emoji);
+        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
+        return result;
+      }),
+    report: protectedProcedure.input(z.object({ postId: z.number().int().positive(), reason: reportReason, details: z.string().trim().max(500).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await createPostReport({ ...input, reporterId: ctx.user.id });
+        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
+        return result;
+      }),
+    publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(3000) }))
+      .mutation(({ ctx, input }) => createChannelPost(ctx.user.id, input.content)),
+    hidePost: adminProcedure.input(z.object({ postId: z.number().int().positive() }))
+      .mutation(({ input }) => hideChannelPost(input.postId)),
+    saveSettings: adminProcedure.input(z.object({ description: z.string().trim().max(800), bio: z.string().trim().max(240) }))
+      .mutation(({ ctx, input }) => updateChannelSettings({ ...input, updatedBy: ctx.user.id })),
+    uploadAvatar: adminProcedure.input(z.object({ dataUrl: z.string().max(2_900_000) }))
+      .mutation(async ({ ctx, input }) => {
+        const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+        if (!match) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a PNG, JPG, or WebP image." });
+        const mime = match[1];
+        const data = Buffer.from(match[2], "base64");
+        if (data.length > 2 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Images must be 2 MB or smaller." });
+        const isPng = data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+        const isJpeg = data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+        const isWebp = data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP";
+        if (!(mime === "image/png" && isPng) && !(mime === "image/jpeg" && isJpeg) && !(mime === "image/webp" && isWebp)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The image file could not be verified." });
+        }
+        const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
+        const uploaded = await storagePutPublic(`channel/avatar-${Date.now()}.${extension}`, data, mime);
+        return updateChannelAvatar(uploaded.url, ctx.user.id);
+      }),
+    reports: adminProcedure.query(() => getPostReports()),
+    resolveReport: adminProcedure.input(z.object({ reportId: z.number().int().positive() }))
+      .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
+  }),
+});
+
+export type AppRouter = typeof appRouter;
