@@ -24,7 +24,7 @@ type DbReport = {
 };
 
 function getAdminKey() {
-  return ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
+  return ENV.supabaseServiceRoleKey;
 }
 function apiUrl(table: string, query = "") {
   const base = ENV.supabaseUrl.replace(/\/$/, "");
