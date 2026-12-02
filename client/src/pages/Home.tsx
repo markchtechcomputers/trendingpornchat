@@ -135,7 +135,10 @@ export default function Home() {
 
   const channel = settingsQuery.data;
   const groupChatOpen = Boolean(channel?.groupChatOpen);
-  const groupMessages = groupMessagesQuery.data ?? [];
+  const groupMessages = [...(groupMessagesQuery.data ?? [])].sort((a, b) => {
+    const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    return timeDifference || a.id - b.id;
+  });
   const feed = [...(feedQuery.data ?? [])].sort((a, b) => {
     const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     return timeDifference || a.id - b.id;
@@ -250,15 +253,20 @@ export default function Home() {
           </div></article>)}</div>}
         <section className="group-chat-section">
           <div className="group-chat-heading">
-            <div><span className="eyebrow">MEMBER GROUP CHAT</span><h3>Community conversation</h3></div>
-            <span className={groupChatOpen ? "group-state is-open" : "group-state"}><i />{groupChatOpen ? "OPEN" : "CLOSED"}</span>
+            <div><h3>Group chat</h3><span className="group-chat-subtitle">Messages from the community</span></div>
+            <span className={groupChatOpen ? "group-state is-open" : "group-state"}><i />{groupChatOpen ? "Open" : "Closed"}</span>
           </div>
-          {!groupChatOpen && <p className="group-closed-note">The group chat is closed by an admin. You can still read previous messages.</p>}
+          {!groupChatOpen && <p className="group-closed-note">Chat is paused by an admin. Previous messages are still available.</p>}
           <div className="group-message-list">
-            {groupMessagesQuery.isLoading ? <p className="group-empty">Loading group messages…</p> : groupMessages.length === 0 ? <p className="group-empty">No group messages yet.</p> : groupMessages.map(message => <article className="group-message" key={message.id}>
-              <div className="group-message-top"><strong>{message.authorName}</strong><time>{new Date(message.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
-                {isAdmin && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
-              </div><p>{message.content}</p>
+            {groupMessagesQuery.isLoading ? <p className="group-empty">Loading messages…</p> : groupMessages.length === 0 ? <p className="group-empty">No messages yet. Start the conversation.</p> : groupMessages.map(message => <article className="group-message" key={message.id}>
+              <div className="group-message-avatar" aria-hidden="true">{(message.authorName || "M").trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</div>
+              <div className="group-message-bubble">
+                <div className="group-message-top"><strong>{message.authorName}</strong>
+                  {isAdmin && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
+                </div>
+                <p>{message.content}</p>
+                <time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+              </div>
             </article>)}
           </div>
         </section>

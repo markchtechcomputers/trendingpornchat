@@ -273,3 +273,82 @@ html.dark .info-button:hover {
   border-color: #466158;
   color: #8be1c7;
 }
+
+
+/* Clean WhatsApp-inspired member chat: no heavy panel or message cards. */
+.group-chat-section {
+  margin: 22px 0 10px;
+  padding: 18px 0 8px;
+  border: 0;
+  border-top: 1px solid #e8eeea;
+  border-radius: 0;
+  background: transparent;
+}
+.group-chat-heading { margin: 0 0 16px; align-items: center; }
+.group-chat-heading h3 { margin: 0; font-size: 16px; font-weight: 750; color: #263b33; }
+.group-chat-subtitle { display: block; margin-top: 4px; font-size: 10px; color: #8a9790; }
+.group-state { text-transform: capitalize; font-size: 9px; padding: 6px 10px; }
+.group-closed-note { margin: 0 0 12px; padding: 9px 11px; border-radius: 9px; background: #f5f7f5; }
+.group-message-list { gap: 12px; padding: 2px 0 12px; }
+.group-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.group-message-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e2f1e9;
+  color: #28785f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.group-message:nth-child(5n + 2) .group-message-avatar { background:#e8e9f8;color:#555ba0; }
+.group-message:nth-child(5n + 3) .group-message-avatar { background:#f8eadf;color:#a76536; }
+.group-message:nth-child(5n + 4) .group-message-avatar { background:#e3eff7;color:#3f7395; }
+.group-message:nth-child(5n + 5) .group-message-avatar { background:#f4e7ef;color:#985d7c; }
+.group-message-bubble {
+  min-width: 0;
+  max-width: min(88%, 620px);
+  padding: 9px 11px 7px;
+  border: 1px solid #e9efeb;
+  border-radius: 4px 13px 13px 13px;
+  background: #f7faf8;
+  box-shadow: 0 1px 1px #172b2010;
+}
+.group-message-top { gap: 8px; }
+.group-message-top strong { color: #28785f; font-size: 11px; font-weight: 750; }
+.group-message:nth-child(5n + 2) .group-message-top strong { color:#555ba0; }
+.group-message:nth-child(5n + 3) .group-message-top strong { color:#a76536; }
+.group-message:nth-child(5n + 4) .group-message-top strong { color:#3f7395; }
+.group-message:nth-child(5n + 5) .group-message-top strong { color:#985d7c; }
+.group-message-top .icon-button { margin-left: auto; }
+.group-message-bubble > p { margin: 4px 0 3px; color: #35473e; font-size: 12px; line-height: 1.55; }
+.group-message-bubble > time { display: block; text-align: right; color: #98a39d; font-size: 8px; }
+.group-message-composer { background: transparent; padding: 12px 0; }
+.group-message-composer input { height: 42px; border-radius: 22px; padding: 0 16px; font-size: 12px; }
+.group-message-composer .modal-primary { height: 40px; min-width: 78px; border-radius: 22px; }
+.group-message-composer.is-closed { background: transparent; padding: 13px 0; }
+html.dark .group-chat-section { background: transparent; border-color: #293735; }
+html.dark .group-chat-heading h3 { color: #e5efeb; }
+html.dark .group-chat-subtitle, html.dark .group-closed-note { color: #a8b8b1; }
+html.dark .group-closed-note { background: #192625; }
+html.dark .group-message { background: transparent; border: 0; }
+html.dark .group-message-bubble { background: #1a2927; border-color: #2d403b; }
+html.dark .group-message-bubble > p { color: #dce8e3; }
+html.dark .group-message-bubble > time { color: #91a39a; }
+html.dark .group-message-composer { background: transparent; }
+@media(max-width:740px) {
+  .group-chat-section { margin: 18px 0 8px; padding: 15px 0 6px; }
+  .group-message-bubble { max-width: calc(100% - 43px); }
+  .group-message-composer { padding: 10px 0; }
+}
