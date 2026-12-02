@@ -1,4 +1,4 @@
-import { InsertUser, User } from "../drizzle/schema";
+import type { InsertUser, User } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 const CHANNEL_KEY = "trending-now";
