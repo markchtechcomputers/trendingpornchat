@@ -81,9 +81,8 @@ export async function signUp(email: string, password: string) {
   return Boolean(data.access_token);
 }
 export async function signInWithGoogle() {
-  const { url, key } = configured();
-  const redirect = encodeURIComponent(window.location.origin);
-  window.location.href = `${url}/auth/v1/authorize?provider=google&redirect_to=${redirect}&apikey=${encodeURIComponent(key)}`;
+  // Start OAuth on the server so the browser never depends on build-time env injection.
+  window.location.assign("/api/auth/google");
 }
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
