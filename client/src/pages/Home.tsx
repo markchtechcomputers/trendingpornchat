@@ -16,17 +16,6 @@ const REASONS = [
 ] as const;
 type AdminTab = "post" | "settings" | "reports";
 
-function useAdultConfirmation() {
-  const [accepted, setAccepted] = useState(() => {
-    try { return localStorage.getItem("trending-18-confirmed") === "yes"; } catch { return false; }
-  });
-  const accept = () => {
-    try { localStorage.setItem("trending-18-confirmed", "yes"); } catch {}
-    setAccepted(true);
-  };
-  return { accepted, accept };
-}
-
 function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; className?: string }) {
   return <img src={src || "/channel-avatar.png"} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
 }
@@ -41,7 +30,6 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
 }
 
 export default function Home() {
-  const { accepted, accept } = useAdultConfirmation();
   const auth = useAuth();
   const signedIn = Boolean(auth.user);
   const isAdmin = auth.user?.role === "admin";
@@ -68,17 +56,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!accepted || auth.loading || signedIn || !googleButtonRef.current) return;
+    if (auth.loading || signedIn || !googleButtonRef.current) return;
     let active = true;
     mountGoogleSignInButton(googleButtonRef.current).catch(error => {
       if (active) toast.error(error instanceof Error ? error.message : "Google sign-in could not load");
     });
     return () => { active = false; };
-  }, [accepted, auth.loading, signedIn]);
+  }, [auth.loading, signedIn]);
 
-  const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
+  const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1 });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
-  const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: accepted && signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
+  const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
   const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
@@ -123,23 +111,12 @@ export default function Home() {
     reader.readAsDataURL(file);
   };
 
-  if (!accepted) return <main className="gate-screen"><div className="gate-glow" /><section className="gate-card">
-    <div className="gate-icon"><Icon /></div><div className="gate-kicker"><span className="signal-dot" /> PRIVATE BROADCAST</div>
-    <h1>Trending <em>Porn</em></h1><p className="gate-lede">One channel. The pulse of now.</p>
-    <div className="gate-divider" />
-    <div className="age-notice"><ShieldAlert size={19} /><div><strong>Adults only · 18+</strong><p>This channel is intended for adults. By continuing, you confirm that you are at least 18 years old (or the legal age in your location). This is a self-confirmation, not independent age verification.</p></div></div>
-    <p className="rules-copy">No minors, non-consensual intimate content, or illegal exploitation. If something concerns you, report the post for admin review.</p>
-    <Button className="gate-continue" onClick={accept}>I’m 18 or older <ArrowDownToLine size={16} /></Button>
-    <span className="gate-foot"><LockKeyhole size={13} /> Age confirmation is saved on this device</span>
-  </section><span className="gate-background-label">TRENDING NOW · BROADCAST CHANNEL</span></main>;
-
   if (auth.loading) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
-  if (!signedIn) return <main className="signin-screen"><div className="signin-orbit orbit-one" /><div className="signin-orbit orbit-two" /><section className="signin-card">
-    <Icon className="signin-icon" /><div className="gate-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
+  if (!signedIn) return <main className="signin-screen"><section className="signin-card">
+    <h1>Your feed,<br /><em>without the noise.</em></h1>
     <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
     <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
-    <div className="signin-safety"><ShieldCheck size={15} /> 18+ only · respectful content · admin-moderated</div>
   </section></main>;
 
   return <main className="app-shell">
@@ -152,7 +129,7 @@ export default function Home() {
     </aside>
 
     <section className="feed-column">
-      <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> Admin broadcasts</p></div></div>
+      <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
         <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
@@ -168,7 +145,7 @@ export default function Home() {
       <footer className="feed-footer"><span><LockKeyhole size={13} /> Members can react, not post.</span><button onClick={openShare}>Invite someone <ArrowDownToLine size={13} /></button></footer>
     </section>
 
-    <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>Official admin broadcast</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
+    <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
       <div className="detail-user"><div className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</div><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div>{isAdmin && <button className="settings-mini" aria-label="Admin settings" onClick={() => openAdmin("settings")}><Settings2 size={16} /></button>}</div>
     </aside>
 
