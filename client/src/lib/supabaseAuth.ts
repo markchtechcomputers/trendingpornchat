@@ -135,6 +135,23 @@ async function prepareGoogleIdentity() {
   return googleIdentityReady;
 }
 
+// Mount Google's official button so the browser receives a genuine Google sign-in
+// interaction. The One Tap prompt is not a reliable replacement for a clicked button.
+export async function mountGoogleSignInButton(container: HTMLElement) {
+  await prepareGoogleIdentity();
+  const google = (window as any).google;
+  container.innerHTML = "";
+  google.accounts.id.renderButton(container, {
+    type: "standard",
+    theme: "outline",
+    size: "large",
+    text: "continue_with",
+    shape: "rectangular",
+    logo_alignment: "left",
+    width: Math.max(220, Math.min(360, Math.floor(container.getBoundingClientRect().width || 320))),
+  });
+}
+
 // Warm up Google's library and fetch the public client ID as soon as this module loads.
 // This avoids waiting for network requests after the user clicks, which can cause browsers
 // to lose the user gesture and block Google's sign-in window.
