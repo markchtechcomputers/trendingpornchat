@@ -1,4 +1,7 @@
-// These are public Supabase client settings. Keep the defaults so OAuth still works\n// when a host does not inject Vite variables into its Docker build.\nconst SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "https://voktoxsxbyzhfmthmuzn.supabase.co";\nconst SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) || "sb_publishable_Y38R3cWY9x5vunVJ1us4jQ_QO4uXMoW";
+// These are public Supabase client settings. Keep the defaults so OAuth still works
+// when a host does not inject Vite variables into its Docker build.
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "https://voktoxsxbyzhfmthmuzn.supabase.co";
+const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) || "sb_publishable_Y38R3cWY9x5vunVJ1us4jQ_QO4uXMoW";
 const STORAGE_KEY = "tp-chat-supabase-session";
 
 export type AuthSession = {
@@ -80,9 +83,72 @@ export async function signUp(email: string, password: string) {
   if (data.access_token && data.refresh_token) save(normalize(data));
   return Boolean(data.access_token);
 }
+
+let googleIdentityReady: Promise<void> | null = null;
+let googleSignInResolve: (() => void) | null = null;
+let googleSignInReject: ((error: Error) => void) | null = null;
+
+async function prepareGoogleIdentity() {
+  if (googleIdentityReady) return googleIdentityReady;
+  googleIdentityReady = (async () => {
+    const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
+    if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
+    const config = await configResponse.json() as { clientId?: string };
+    if (!config.clientId) throw new Error("Google sign-in needs GOOGLE_CLIENT_ID configured on the chat service.");
+    const w = window as any;
+    if (!w.google?.accounts?.id) {
+      await new Promise<void>((resolve, reject) => {
+        const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
+        const script = existing ?? document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.dataset.googleIdentity = "true";
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Google sign-in could not load. Check your connection and try again."));
+        if (!existing) document.head.appendChild(script);
+      });
+    }
+    if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
+    w.google.accounts.id.initialize({
+      client_id: config.clientId,
+      callback: async (response: { credential?: string }) => {
+        try {
+          if (!response.credential) throw new Error("Google did not return an identity token.");
+          const data = await request("token?grant_type=id_token", { provider: "google", id_token: response.credential });
+          save(normalize(data));
+          googleSignInResolve?.();
+        } catch (error) {
+          googleSignInReject?.(error instanceof Error ? error : new Error("Google sign-in failed."));
+        } finally {
+          googleSignInResolve = null;
+          googleSignInReject = null;
+        }
+      },
+      ux_mode: "popup",
+      auto_select: false,
+    });
+  })().catch(error => {
+    googleIdentityReady = null;
+    throw error;
+  });
+  return googleIdentityReady;
+}
+
 export async function signInWithGoogle() {
-  // Start OAuth on the server so the browser never depends on build-time env injection.
-  window.location.assign("/api/auth/google");
+  await prepareGoogleIdentity();
+  return new Promise<void>((resolve, reject) => {
+    googleSignInResolve = resolve;
+    googleSignInReject = reject;
+    const google = (window as any).google;
+    google.accounts.id.prompt((notification: any) => {
+      if (notification?.isNotDisplayed?.()) {
+        googleSignInResolve = null;
+        googleSignInReject = null;
+        reject(new Error("Google sign-in prompt was blocked. Please allow Google sign-in pop-ups and try again."));
+      }
+    });
+  });
 }
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
