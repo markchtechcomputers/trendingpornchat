@@ -133,8 +133,8 @@ export default function Home() {
   if (!signedIn) return <main className="signin-screen"><div className="signin-orbit orbit-one" /><div className="signin-orbit orbit-two" /><section className="signin-card">
     <Icon className="signin-icon" /><div className="gate-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
     <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
-    <div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" />
-    <div className="signin-safety">OR USE EMAIL</div>
+    <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
+    <div className="signin-divider"><span>OR CONTINUE WITH EMAIL</span></div>
     <form className="chat-auth-form" onSubmit={async event => {
       event.preventDefault(); setAuthBusy(true);
       try {
