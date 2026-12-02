@@ -110,7 +110,7 @@ export async function deleteMemberAccount(openId: string, userId: number) {
   const key = getAdminKey();
   if (!key) throw new Error("Account deletion is not configured. Set SUPABASE_SERVICE_ROLE_KEY privately in Render.");
   const authResponse = await fetch(
-    `${ENV.supabaseUrl.replace(/\\/$/, "")}/auth/v1/admin/users/${encodeURIComponent(openId)}`,
+    `${ENV.supabaseUrl.replace(/\/$/, "")}/auth/v1/admin/users/${encodeURIComponent(openId)}`,
     { method: "DELETE", headers: { apikey: key, Authorization: `Bearer ${key}` } },
   );
   if (!authResponse.ok) {
