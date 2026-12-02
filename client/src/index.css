@@ -253,3 +253,23 @@ html.dark .admin-role-pill.is-admin{background:#1c4237;color:#8be1c7}
 html.dark .member-role-action{background:#1b3933;border-color:#34564a;color:#8be1c7}
 html.dark .member-role-action.remove{background:#402c2b;border-color:#70413c;color:#f18b83}
 @media(max-width:560px){.admin-member-row{flex-wrap:wrap}.admin-member-details{min-width:calc(100% - 50px)}.admin-role-pill{margin-left:41px}.member-role-action{margin-left:auto}}
+
+
+/* Match the channel introduction panel to the selectable dark theme. */
+html.dark .feed-intro {
+  background: linear-gradient(110deg, #142321 0%, #111c1d 80%);
+  border-bottom-color: #293735;
+}
+html.dark .intro-copy .eyebrow { color: #83a99c; }
+html.dark .intro-copy h2 { color: #e5efeb; }
+html.dark .intro-copy p { color: #a8b8b1; }
+html.dark .info-button {
+  background: #1b2928;
+  border-color: #344541;
+  color: #dce8e3;
+}
+html.dark .info-button:hover {
+  background: #243633;
+  border-color: #466158;
+  color: #8be1c7;
+}
