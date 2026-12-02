@@ -78,8 +78,9 @@ export async function signInWithPassword(email: string, password: string) {
   const data = await request("token?grant_type=password", { email, password });
   save(normalize(data));
 }
-export async function signUp(email: string, password: string) {
-  const data = await request("signup", { email, password, options: { emailRedirectTo: window.location.origin } });
+export async function signUp(email: string, password: string, captchaToken: string) {
+  if (!captchaToken) throw new Error("Complete the security check before creating your account.");
+  const data = await request("signup", { email, password, captcha_token: captchaToken, options: { emailRedirectTo: window.location.origin } });
   if (data.access_token && data.refresh_token) save(normalize(data));
   return Boolean(data.access_token);
 }
@@ -183,3 +184,41 @@ export async function signInWithGoogle() {
 }
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
+
+
+// Cloudflare Turnstile is rendered only for email account creation. The site key
+// is public and is served by the chat backend; the secret key never reaches the browser.
+export async function mountTurnstileWidget(container: HTMLElement, onToken: (token: string) => void) {
+  const configResponse = await fetch("/api/auth/captcha/config", { cache: "no-store" });
+  if (!configResponse.ok) throw new Error("Security check configuration could not be loaded.");
+  const config = await configResponse.json() as { siteKey?: string };
+  if (!config.siteKey) throw new Error("Turnstile is not configured. Set TURNSTILE_SITE_KEY on the chat service.");
+  const w = window as any;
+  if (!w.turnstile) {
+    await new Promise<void>((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
+      const script = existing ?? document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.turnstile = "true";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("The security check could not load. Please try again."));
+      if (!existing) document.head.appendChild(script);
+    });
+  }
+  if (!w.turnstile) throw new Error("The security check could not initialize.");
+  container.innerHTML = "";
+  const widgetId = w.turnstile.render(container, {
+    sitekey: config.siteKey,
+    callback: (token: string) => onToken(token),
+    "expired-callback": () => onToken(""),
+    "error-callback": () => onToken(""),
+    theme: "light",
+    size: "normal",
+  });
+  return {
+    reset() { try { w.turnstile.reset(widgetId); } catch {} onToken(""); },
+    remove() { try { w.turnstile.remove(widgetId); } catch {} container.innerHTML = ""; onToken(""); },
+  };
+}
