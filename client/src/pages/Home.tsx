@@ -61,6 +61,7 @@ export default function Home() {
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authBusy, setAuthBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileTokenRef = useRef("");
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileController = useRef<{ reset: () => void; remove: () => void } | null>(null);
@@ -78,12 +79,13 @@ export default function Home() {
     if (!accepted || auth.loading || signedIn || authMode !== "signup" || !turnstileRef.current) {
       turnstileController.current?.remove();
       turnstileController.current = null;
+      turnstileTokenRef.current = "";
       setTurnstileToken("");
       return;
     }
     let active = true;
     mountTurnstileWidget(turnstileRef.current, token => {
-      if (active) setTurnstileToken(token);
+      if (active) { turnstileTokenRef.current = token; setTurnstileToken(token); }
     }).then(controller => {
       if (active) turnstileController.current = controller;
       else controller.remove();
@@ -94,6 +96,7 @@ export default function Home() {
       active = false;
       turnstileController.current?.remove();
       turnstileController.current = null;
+      turnstileTokenRef.current = "";
     };
   }, [accepted, auth.loading, signedIn, authMode]);
 
@@ -165,8 +168,8 @@ export default function Home() {
       event.preventDefault(); setAuthBusy(true);
       try {
         if (authMode === "signin") { await auth.signInWithPassword(authEmail.trim(), authPassword); toast.success("Signed in successfully"); }
-        else { const active = await auth.signUp(authEmail.trim(), authPassword, turnstileToken); toast.success(active ? "Account created" : "Check your email to confirm your account"); turnstileController.current?.reset(); }
-      } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); if (authMode === "signup") turnstileController.current?.reset(); }
+        else { const active = await auth.signUp(authEmail.trim(), authPassword, turnstileTokenRef.current || turnstileToken); toast.success(active ? "Account created" : "Check your email to confirm your account"); turnstileTokenRef.current = ""; turnstileController.current?.reset(); }
+      } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); if (authMode === "signup") { turnstileTokenRef.current = ""; turnstileController.current?.reset(); } }
       finally { setAuthBusy(false); }
     }}>
       <input type="email" autoComplete="email" required placeholder="Email address" value={authEmail} onChange={event => setAuthEmail(event.target.value)} />
