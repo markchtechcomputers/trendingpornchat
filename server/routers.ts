@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, resolvePostReport, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -29,6 +29,21 @@ export const appRouter = router({
   channel: router({
     settings: protectedProcedure.query(() => ensureChannelSettings()),
     feed: protectedProcedure.query(({ ctx }) => getChannelFeed(ctx.user.id)),
+    groupMessages: protectedProcedure.query(() => getGroupChatMessages()),
+    setGroupOpen: adminProcedure.input(z.object({ open: z.boolean() }))
+      .mutation(({ ctx, input }) => setGroupChatOpen(input.open, ctx.user.id)),
+    sendGroupMessage: protectedProcedure.input(z.object({ content: z.string().trim().min(1).max(2000) }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await createGroupChatMessage(ctx.user.id, input.content);
+        if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
+        return result;
+      }),
+    deleteGroupMessage: adminProcedure.input(z.object({ messageId: z.number().int().positive() }))
+      .mutation(async ({ input }) => {
+        const result = await hideGroupChatMessage(input.messageId);
+        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This message is no longer available." });
+        return result;
+      }),
     memberCount: protectedProcedure.query(() => getChannelMemberCount()),
     react: protectedProcedure.input(z.object({ postId: z.number().int().positive(), emoji: z.enum(allowedEmojis) }))
       .mutation(async ({ ctx, input }) => {

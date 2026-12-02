@@ -13,8 +13,9 @@ type DbUser = {
 };
 type DbSettings = {
   id: number; channel_key: string; description: string; bio: string; avatar_url: string;
-  updated_by: number | null; created_at: string; updated_at: string;
+  group_chat_open: boolean; updated_by: number | null; created_at: string; updated_at: string;
 };
+type DbGroupMessage = { id: number; author_id: number; content: string; is_hidden: boolean; created_at: string };
 type DbPost = { id: number; content: string; author_id: number; is_hidden: boolean; created_at: string };
 type DbReaction = { id: number; post_id: number; user_id: number; emoji: string; created_at: string };
 type DbReport = {
@@ -65,7 +66,7 @@ function toUser(row: DbUser): User {
 function toSettings(row: DbSettings) {
   return {
     id: row.id, channelKey: row.channel_key, description: row.description, bio: row.bio,
-    avatarUrl: row.avatar_url, updatedBy: row.updated_by,
+    avatarUrl: row.avatar_url, groupChatOpen: row.group_chat_open, updatedBy: row.updated_by,
     createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at),
   };
 }
@@ -169,6 +170,43 @@ export async function ensureChannelSettings() {
   if (!rows[0]) throw new Error("Channel settings could not be initialized");
   return toSettings(rows[0]);
 }
+export async function setGroupChatOpen(open: boolean, updatedBy: number) {
+  const current = await ensureChannelSettings();
+  const rows = await request<DbSettings[]>("tp_chat_channel_settings", {
+    method: "PATCH", query: `id=eq.${current.id}`,
+    body: { group_chat_open: open, updated_by: updatedBy, updated_at: new Date().toISOString() },
+    prefer: "return=representation",
+  });
+  return { groupChatOpen: rows[0]?.group_chat_open ?? open };
+}
+export async function getGroupChatMessages() {
+  const messages = await request<DbGroupMessage[]>("tp_chat_group_messages", {
+    query: "select=id,author_id,content,is_hidden,created_at&is_hidden=eq.false&order=created_at.asc&limit=300",
+  });
+  if (!messages.length) return [];
+  const authorIds = [...new Set(messages.map(message => message.author_id))];
+  const authors = await request<DbUser[]>("tp_chat_users", { query: `select=id,name&id=${filterIn(authorIds)}` });
+  return messages.map(message => ({
+    id: message.id, content: message.content, createdAt: new Date(message.created_at),
+    authorName: authors.find(author => author.id === message.author_id)?.name || "Member",
+  }));
+}
+export async function createGroupChatMessage(authorId: number, content: string) {
+  const settings = await ensureChannelSettings();
+  if (!settings.groupChatOpen) return { success: false as const, reason: "closed" as const };
+  await request<DbGroupMessage[]>("tp_chat_group_messages", {
+    method: "POST", body: { author_id: authorId, content: content.trim() }, prefer: "return=representation",
+  });
+  return { success: true as const };
+}
+export async function hideGroupChatMessage(messageId: number) {
+  const rows = await request<DbGroupMessage[]>("tp_chat_group_messages", {
+    method: "PATCH", query: `id=eq.${messageId}&is_hidden=eq.false`,
+    body: { is_hidden: true }, prefer: "return=representation",
+  });
+  return { success: rows.length > 0 };
+}
+
 export async function updateChannelSettings(input: { description: string; bio: string; avatarUrl?: string; updatedBy: number }) {
   const current = await ensureChannelSettings();
   await request<DbSettings[]>("tp_chat_channel_settings", {

@@ -59,6 +59,7 @@ export default function Home() {
   const [reportReason, setReportReason] = useState<(typeof REASONS)[number][0]>("other");
   const [reportDetails, setReportDetails] = useState("");
   const [postText, setPostText] = useState("");
+  const [groupMessageText, setGroupMessageText] = useState("");
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia[]>([]);
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [editingMedia, setEditingMedia] = useState<BroadcastMedia[]>([]);
@@ -91,6 +92,7 @@ export default function Home() {
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1 });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
+  const groupMessagesQuery = trpc.channel.groupMessages.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
@@ -102,6 +104,9 @@ export default function Home() {
     onError: error => toast.error(error.message || "Your account could not be deleted. Please try again."),
   });
   const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); setSelectedMedia([]); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
+  const setGroupOpen = trpc.channel.setGroupOpen.useMutation({ onSuccess: async result => { toast.success(result.groupChatOpen ? "Group chat opened" : "Group chat closed"); await utils.channel.settings.invalidate(); } });
+  const sendGroupMessage = trpc.channel.sendGroupMessage.useMutation({ onSuccess: async () => { setGroupMessageText(""); await utils.channel.groupMessages.invalidate(); } , onError: error => toast.error(error.message) });
+  const deleteGroupMessage = trpc.channel.deleteGroupMessage.useMutation({ onSuccess: async () => { toast.success("Message deleted"); await utils.channel.groupMessages.invalidate(); }, onError: error => toast.error(error.message) });
   const uploadMedia = trpc.channel.uploadMedia.useMutation();
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
   const editPost = trpc.channel.editPost.useMutation({ onSuccess: async () => { toast.success("Broadcast updated"); setEditingPostId(null); setEditingMedia([]); setSelectedMedia([]); setPostText(""); await utils.channel.feed.invalidate(); } });
@@ -125,6 +130,8 @@ export default function Home() {
   }, [modal]);
 
   const channel = settingsQuery.data;
+  const groupChatOpen = Boolean(channel?.groupChatOpen);
+  const groupMessages = groupMessagesQuery.data ?? [];
   const feed = [...(feedQuery.data ?? [])].sort((a, b) => {
     const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     return timeDifference || a.id - b.id;
@@ -204,7 +211,7 @@ export default function Home() {
 
   if (!signedIn) return <main className="signin-screen"><section className="signin-card">
     <div className="signin-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
-    <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
+    <p>Sign in to follow the single broadcast channel. Follow broadcasts and join the group chat when an admin opens it.</p>
     <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
   </section></main>;
 
@@ -212,19 +219,19 @@ export default function Home() {
     <aside className="channel-rail">
       <div className="brand-lockup"><span className="brand-sigil"><Radio size={19} /></span><div><b>TRENDING</b><small>CHANNELS</small></div></div>
       <div className="rail-label">YOUR BROADCASTS</div>
-      <button className="rail-channel active"><Icon src={channel?.avatarUrl} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>One channel · Admin broadcast</small></span><span className="rail-live" /></button>
-      <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>A single curated stream, no member chat.</p></div></div>
+      <button className="rail-channel active"><Icon src={channel?.avatarUrl} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>Broadcasts + group chat</small></span><span className="rail-live" /></button>
+      <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>Admin-controlled group chat and broadcasts.</p></div></div>
       <div className="rail-bottom"><div className="age-pill"><span className="signal-dot" /> 18+ CHANNEL</div><span>Members react, admins publish.</span></div>
     </aside>
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button><div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button delete-account-button" aria-label="Delete account" title="Delete account" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm("Permanently delete your Trending Now chat account? This cannot be undone. Your sign-in will stop working and your reactions and reports will be erased. Published channel broadcasts will remain.")) deleteAccount.mutate(); }}><Trash2 size={16} /></button><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
+        <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className={groupChatOpen ? "group-toggle-button is-open" : "group-toggle-button"} disabled={setGroupOpen.isPending} onClick={() => setGroupOpen.mutate({ open: !groupChatOpen })}>{groupChatOpen ? "Close group" : "Open group"}</button>}{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button><div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button delete-account-button" aria-label="Delete account" title="Delete account" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm("Permanently delete your Trending Now chat account? This cannot be undone. Your sign-in will stop working and your reactions and reports will be erased. Published channel broadcasts will remain.")) deleteAccount.mutate(); }}><Trash2 size={16} /></button><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
         <div className="feed-day-label"><span /> LATEST BROADCASTS <span /></div>
-        {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can react, but only admins can publish.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
+        {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can chat while the group is open. Only admins publish broadcasts.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
           <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { const parsed = parseBroadcastContent(post.content); setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div></div>
             {parseBroadcastContent(post.content).text && <p className="post-content">{parseBroadcastContent(post.content).text}</p>}
             {parseBroadcastContent(post.content).media.length > 0 && <div className="post-media-collection">
@@ -237,9 +244,27 @@ export default function Home() {
             </div>}
             <div className="post-footer"><div className="reaction-row">{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] })}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => react.mutate({ postId: post.id, emoji })}>{emoji}</button>)}<button className="add-reaction report-action" aria-label="Report post" title="Report this post" onClick={() => { setReportId(post.id); setModal("report"); }}><Flag size={14} /></button></div></div><span className="post-reach"><MessageCircle size={13} /> Broadcast</span></div>
           </div></article>)}</div>}
+        <section className="group-chat-section">
+          <div className="group-chat-heading">
+            <div><span className="eyebrow">MEMBER GROUP CHAT</span><h3>Community conversation</h3></div>
+            <span className={groupChatOpen ? "group-state is-open" : "group-state"}><i />{groupChatOpen ? "OPEN" : "CLOSED"}</span>
+          </div>
+          {!groupChatOpen && <p className="group-closed-note">The group chat is closed by an admin. You can still read previous messages.</p>}
+          <div className="group-message-list">
+            {groupMessagesQuery.isLoading ? <p className="group-empty">Loading group messages…</p> : groupMessages.length === 0 ? <p className="group-empty">No group messages yet.</p> : groupMessages.map(message => <article className="group-message" key={message.id}>
+              <div className="group-message-top"><strong>{message.authorName}</strong><time>{new Date(message.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
+                {isAdmin && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
+              </div><p>{message.content}</p>
+            </article>)}
+          </div>
+        </section>
         <div className="feed-bottom-note"><span className="signal-dot" /> You’re all caught up</div>
       </div>
-      <footer className="feed-footer"><span><LockKeyhole size={13} /> Members can react, not post.</span><button onClick={openShare}>Invite someone <ArrowDownToLine size={13} /></button></footer>
+      {groupChatOpen ? <form className="group-message-composer" onSubmit={event => { event.preventDefault(); if (groupMessageText.trim()) sendGroupMessage.mutate({ content: groupMessageText.trim() }); }}>
+        <input aria-label="Write a group message" maxLength={2000} value={groupMessageText} onChange={event => setGroupMessageText(event.target.value)} placeholder="Write a message to the group…" />
+        <Button className="modal-primary" disabled={!groupMessageText.trim() || sendGroupMessage.isPending}><Send size={15} /> {sendGroupMessage.isPending ? "Sending…" : "Send"}</Button>
+      </form> : <div className="group-message-composer is-closed"><LockKeyhole size={14} /><span>Group chat is closed. Only admins can reopen it.</span></div>}
+      <footer className="feed-footer"><span><LockKeyhole size={13} /> {groupChatOpen ? "Group chat is open to members." : "Members can react to broadcasts."}</span><button onClick={openShare}>Invite someone <ArrowDownToLine size={13} /></button></footer>
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>

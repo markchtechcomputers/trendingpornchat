@@ -197,3 +197,34 @@ html.dark .feed-day-label { color:#9aaba4; }
 html.dark .delete-account-button { color:#f18b83; }
 .theme-toggle { color:#63766e; }
 .delete-account-button { color:#bd514b; }
+
+
+/* Admin-controlled member group chat */
+.group-toggle-button{height:32px;padding:0 11px;border:1px solid #cfe3da;border-radius:9px;background:#f3faf6;color:#28765f;font-size:9px;font-weight:800;white-space:nowrap}
+.group-toggle-button.is-open{background:#fff5f3;border-color:#f0d2cf;color:#b04742}
+.group-chat-section{margin:28px 0 14px;padding:17px;border:1px solid #e5ece8;border-radius:15px;background:#fbfdfb}
+.group-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.group-chat-heading h3{margin:5px 0 0;color:#253a33;font-size:15px;letter-spacing:-.03em}
+.group-state{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:20px;background:#f2f4f3;color:#7b8982;font-size:8px;font-weight:800;letter-spacing:.08em}
+.group-state i{width:6px;height:6px;border-radius:50%;background:#9aa59f}
+.group-state.is-open{background:#e9f8f1;color:#278064}
+.group-state.is-open i{background:#2ca77d}
+.group-closed-note,.group-empty{font-size:10px;color:#8b9892;line-height:1.6}
+.group-message-list{display:flex;flex-direction:column;gap:9px}
+.group-message{padding:11px 12px;border:1px solid #e9efeb;border-radius:11px;background:#fff}
+.group-message-top{display:flex;align-items:center;gap:8px}
+.group-message-top strong{font-size:10px;color:#344a41}
+.group-message-top time{font-size:8px;color:#9aa59f;margin-left:auto}
+.group-message>p{font-size:11px;line-height:1.6;color:#43554d;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.group-message-composer{display:flex;gap:8px;align-items:center;padding:10px 18px;border-top:1px solid #e8eeea;background:#fff}
+.group-message-composer input{min-width:0;flex:1;height:38px;padding:0 12px;border:1px solid #e3ebe6;border-radius:10px;background:#fbfdfb;color:#344a41;font-size:11px;outline:none}
+.group-message-composer input:focus{border-color:#83d5bd;box-shadow:0 0 0 3px #28c6a51c}
+.group-message-composer .modal-primary{height:38px;flex:none}
+.group-message-composer.is-closed{justify-content:center;color:#8b9892;font-size:9px}
+html.dark .group-chat-section,html.dark .group-message{background:#172424;border-color:#2b3c39}
+html.dark .group-chat-heading h3,html.dark .group-message-top strong,html.dark .group-message>p{color:#dce8e3}
+html.dark .group-message-composer{background:#111c1d;border-color:#293735}
+html.dark .group-message-composer input{background:#0f191a;border-color:#344541;color:#e5efeb}
+html.dark .group-toggle-button{background:#1b3933;border-color:#34564a;color:#8be1c7}
+html.dark .group-toggle-button.is-open{background:#402c2b;border-color:#70413c;color:#f18b83}
+@media(max-width:740px){.group-chat-section{margin:20px 0 12px;padding:13px}.group-message-composer{padding:9px 12px}.group-toggle-button{height:31px;padding:0 8px;font-size:8px}}
