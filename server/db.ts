@@ -395,6 +395,8 @@ export async function sendCommunityRequest(from:number,to:number){
  const existing=await request<FriendRow[]>("tp_chat_friend_requests",{query:`select=id,requester_id,recipient_id,status,created_at&or=(and(requester_id.eq.${from},recipient_id.eq.${to}),and(requester_id.eq.${to},recipient_id.eq.${from}))&limit=10`});
  if(existing.some(r=>r.status==="accepted"))throw new Error("You are already friends.");
  if(existing.some(r=>r.status==="pending"))throw new Error("A request is already pending.");
+ const reusable=existing.find(r=>r.status==="declined"||r.status==="cancelled");
+ if(reusable){await request("tp_chat_friend_requests",{method:"PATCH",query:`id=eq.${reusable.id}`,body:{requester_id:from,recipient_id:to,status:"pending",created_at:new Date().toISOString(),updated_at:new Date().toISOString()},prefer:"return=minimal"});return{success:true};}
  await request("tp_chat_friend_requests",{method:"POST",body:{requester_id:from,recipient_id:to,status:"pending"},prefer:"return=minimal"});return{success:true};
 }
 export async function respondCommunityRequest(id:number,userId:number,accept:boolean){
