@@ -106,6 +106,28 @@ export async function getUserByOpenId(openId: string): Promise<User | undefined>
   return rows[0] ? toUser(rows[0]) : undefined;
 }
 
+
+export async function getChannelMemberCount(): Promise<number> {
+  const key = getAdminKey();
+  if (!key) throw new Error("Supabase server secret is not configured (set SUPABASE_SECRET_KEY in Render)");
+  const response = await fetch(apiUrl("tp_chat_users", "select=id"), {
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "count=exact",
+      Range: "0-0",
+    },
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error(`[Supabase DB] member count failed (${response.status}): ${detail.slice(0, 300)}`);
+    throw new Error("Channel member count could not be loaded");
+  }
+  const range = response.headers.get("content-range") || "";
+  const total = range.match(/\/(\d+)$/);
+  return total ? Number(total[1]) : 0;
+}
+
 export async function ensureChannelSettings() {
   let rows = await request<DbSettings[]>("tp_chat_channel_settings", {
     query: `select=*&channel_key=eq.${CHANNEL_KEY}&limit=1`,
