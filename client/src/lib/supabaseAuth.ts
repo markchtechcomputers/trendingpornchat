@@ -249,6 +249,9 @@ export async function mountTurnstileWidget(container: HTMLElement, onToken: (tok
     size: "normal",
   });
   return {
+    // Read the token directly from Turnstile at submit time. This avoids a
+    // React state/ref timing gap between the widget callback and form submit.
+    getResponse() { try { return api.getResponse(widgetId) || ""; } catch { return ""; } },
     reset() { try { api.reset(widgetId); } catch {} onToken(""); },
     remove() { try { api.remove(widgetId); } catch {} container.innerHTML = ""; onToken(""); },
   };
