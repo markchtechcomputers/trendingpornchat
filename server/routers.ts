@@ -3,7 +3,7 @@ import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -28,6 +28,7 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+    updateProfile: protectedProcedure.input(z.object({ name: z.string().trim().min(2).max(60) })).mutation(({ ctx, input }) => updateMemberProfile(ctx.user.id, input.name)),
     deleteMyAccount: protectedProcedure.mutation(async ({ ctx }) => {
       await deleteMemberAccount(ctx.user.openId, ctx.user.id);
       const cookieOptions = getSessionCookieOptions(ctx.req);

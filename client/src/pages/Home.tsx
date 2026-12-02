@@ -53,7 +53,7 @@ export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const signedIn = Boolean(auth.user);
   const isAdmin = auth.user?.role === "admin";
-  const [modal, setModal] = useState<"share" | "admin" | "report" | null>(null);
+  const [modal, setModal] = useState<"share" | "admin" | "report" | "settings" | null>(null);
   const [adminTab, setAdminTab] = useState<AdminTab>("post");
   const [reportId, setReportId] = useState<number | null>(null);
   const [reportReason, setReportReason] = useState<(typeof REASONS)[number][0]>("other");
@@ -67,6 +67,7 @@ export default function Home() {
   const shouldStickToBottomRef = useRef(true);
   const [description, setDescription] = useState("");
   const [bio, setBio] = useState("");
+  const [profileName, setProfileName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [qrData, setQrData] = useState("");
@@ -115,11 +116,13 @@ export default function Home() {
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
   const editPost = trpc.channel.editPost.useMutation({ onSuccess: async () => { toast.success("Broadcast updated"); setEditingPostId(null); setEditingMedia([]); setSelectedMedia([]); setPostText(""); await utils.channel.feed.invalidate(); } });
   const saveSettings = trpc.channel.saveSettings.useMutation({ onSuccess: async () => { toast.success("Channel profile updated"); await utils.channel.settings.invalidate(); } });
+  const saveProfile = trpc.auth.updateProfile.useMutation({ onSuccess: async () => { toast.success("Your public profile was updated"); await utils.auth.me.invalidate(); }, onError: error => toast.error(error.message || "Profile could not be updated.") });
   const uploadAvatar = trpc.channel.uploadAvatar.useMutation({ onSuccess: async () => { toast.success("Channel picture updated"); setAvatarPreview(null); await utils.channel.settings.invalidate(); } });
   const react = trpc.channel.react.useMutation({ onSuccess: () => utils.channel.feed.invalidate() });
   const report = trpc.channel.report.useMutation({ onSuccess: async () => { toast.success("Report sent to the admin team"); setModal(null); setReportId(null); setReportDetails(""); await utils.channel.feed.invalidate(); } });
   const resolveReport = trpc.channel.resolveReport.useMutation({ onSuccess: async () => { toast.success("Report marked reviewed"); await utils.channel.reports.invalidate(); } });
 
+  useEffect(() => { setProfileName(auth.user?.name || ""); }, [auth.user?.name]);
   useEffect(() => {
     if (!settingsQuery.data) return;
     setDescription(settingsQuery.data.description);
@@ -233,7 +236,7 @@ export default function Home() {
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className={groupChatOpen ? "group-toggle-button is-open" : "group-toggle-button"} disabled={setGroupOpen.isPending} onClick={() => setGroupOpen.mutate({ open: !groupChatOpen })}>{groupChatOpen ? "Close group" : "Open group"}</button>}{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button><div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button delete-account-button" aria-label="Delete account" title="Delete account" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm("Permanently delete your Trending Now chat account? This cannot be undone. Your sign-in will stop working and your reactions and reports will be erased. Published channel broadcasts will remain.")) deleteAccount.mutate(); }}><Trash2 size={16} /></button><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
+        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
@@ -280,8 +283,34 @@ export default function Home() {
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
-      <div className="detail-user"><div className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</div><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div>{isAdmin && <button className="settings-mini" aria-label="Admin settings" onClick={() => openAdmin("settings")}><Settings2 size={16} /></button>}</div>
+      <div className="detail-user"><div className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</div><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
     </aside>
+
+    {modal === "settings" && <Modal title="Settings" subtitle="Manage your profile, appearance and channel preferences." onClose={() => setModal(null)} wide>
+      <div className="settings-page">
+        <section className="settings-section">
+          <div className="settings-section-heading"><div><strong>Public profile</strong><p>This name is shown beside your messages to other members.</p></div><span className="settings-section-icon"><BadgeCheck size={17} /></span></div>
+          <form className="settings-profile-form" onSubmit={event => { event.preventDefault(); saveProfile.mutate({ name: profileName.trim() }); }}>
+            <label className="field-label" htmlFor="member-display-name">Display name</label>
+            <input id="member-display-name" value={profileName} onChange={event => setProfileName(event.target.value)} maxLength={60} minLength={2} required placeholder="Your name" />
+            <div className="settings-inline-note">Your email address stays private.</div>
+            <Button className="modal-primary" disabled={saveProfile.isPending || profileName.trim().length < 2 || profileName.trim() === (auth.user?.name || "").trim()}><Check size={15} /> {saveProfile.isPending ? "Saving…" : "Save profile"}</Button>
+          </form>
+        </section>
+        <section className="settings-section">
+          <div className="settings-section-heading"><div><strong>Channel & sharing</strong><p>Invite people or manage the community channel.</p></div><span className="settings-section-icon"><Link2 size={17} /></span></div>
+          <div className="settings-action-list">
+            <button onClick={openShare}><Link2 size={16} /><span><strong>Share channel</strong><small>Copy your invite link or show the QR code.</small></span><MoreHorizontal size={16} /></button>
+            {isAdmin && <button onClick={() => openAdmin()}><Settings2 size={16} /><span><strong>Channel management</strong><small>Publish updates, review reports and manage admins.</small></span><MoreHorizontal size={16} /></button>}
+            {isAdmin && <button onClick={() => setGroupOpen.mutate({ open: !groupChatOpen })} disabled={setGroupOpen.isPending}><MessageCircle size={16} /><span><strong>{groupChatOpen ? "Close member group chat" : "Open member group chat"}</strong><small>Group chat is currently {groupChatOpen ? "open" : "closed"}.</small></span><MoreHorizontal size={16} /></button>}
+          </div>
+        </section>
+        <section className="settings-section settings-account-section">
+          <div className="settings-section-heading"><div><strong>Account</strong><p>Signed in as {auth.user?.email || "your account"}.</p></div><span className="settings-section-icon"><LockKeyhole size={17} /></span></div>
+          <div className="settings-account-actions"><button onClick={() => void auth.logout()}><LogOut size={15} /> Log out</button><button className="settings-delete-action" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm("Permanently delete your Trending Now chat account? This cannot be undone. Your sign-in will stop working and your reactions and reports will be erased. Published channel broadcasts will remain.")) deleteAccount.mutate(); }}><Trash2 size={15} /> {deleteAccount.isPending ? "Deleting…" : "Delete account"}</button></div>
+        </section>
+      </div>
+    </Modal>}
 
     {modal === "share" && <Modal title="Share this channel" subtitle="Bring someone into the broadcast." onClose={() => setModal(null)}>
       <div className="share-modal-body"><div className="qr-frame">{qrData ? <img src={qrData} alt="QR code linking to Trending Now" /> : <div className="qr-loading"><div className="loading-spinner" /></div>}</div><span className="qr-caption">SCAN TO FIND TRENDING NOW</span>

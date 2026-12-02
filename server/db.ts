@@ -121,6 +121,15 @@ export async function getUserByOpenId(openId: string): Promise<User | undefined>
   return rows[0] ? toUser(rows[0]) : undefined;
 }
 
+export async function updateMemberProfile(userId: number, name: string) {
+  const rows = await request<DbUser[]>("tp_chat_users", {
+    method: "PATCH", query: `id=eq.${userId}`,
+    body: { name: name.trim(), updated_at: new Date().toISOString() }, prefer: "return=representation",
+  });
+  if (!rows[0]) throw new Error("Your member profile could not be found.");
+  return { success: true, name: rows[0].name || name.trim() };
+}
+
 export async function deleteMemberAccount(openId: string, userId: number) {
   const key = getAdminKey();
   if (!key) throw new Error("Account deletion is not configured. Set SUPABASE_SERVICE_ROLE_KEY privately in Render.");

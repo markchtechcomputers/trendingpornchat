@@ -352,3 +352,42 @@ html.dark .group-message-composer { background: transparent; }
   .group-message-bubble { max-width: calc(100% - 43px); }
   .group-message-composer { padding: 10px 0; }
 }
+
+
+/* Compact header and organised member settings page. */
+.profile-settings-button { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 12px 0 7px; border-radius:22px; font-size:10px; font-weight:750; }
+.profile-settings-button .account-initial { width:25px; height:25px; font-size:10px; }
+.settings-page { display:flex; flex-direction:column; gap:13px; padding:4px 20px 20px; }
+.settings-section { padding:16px; border:1px solid #e6ede9; border-radius:14px; background:#fff; }
+.settings-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; }
+.settings-section-heading strong { display:block; color:#293e35; font-size:12px; font-weight:800; }
+.settings-section-heading p { margin:4px 0 0; color:#82918a; font-size:9px; line-height:1.5; }
+.settings-section-icon { width:34px; height:34px; display:grid; place-items:center; flex:none; border-radius:10px; background:#edf7f2; color:#32846a; }
+.settings-profile-form { display:flex; flex-direction:column; align-items:flex-start; gap:9px; }
+.settings-profile-form input { width:100%; height:42px; padding:0 12px; border:1px solid #e1e9e4; border-radius:9px; background:#fbfdfb; color:#30463d; font-size:11px; }
+.settings-profile-form .modal-primary { min-width:130px; }
+.settings-inline-note { color:#8a9891; font-size:9px; margin-top:-3px; }
+.settings-action-list { display:flex; flex-direction:column; }
+.settings-action-list button { display:flex; align-items:center; gap:11px; width:100%; padding:12px 2px; border:0; border-top:1px solid #eef2ef; background:transparent; color:#527065; text-align:left; cursor:pointer; }
+.settings-action-list button:first-child { border-top:0; }
+.settings-action-list button > span { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+.settings-action-list button strong { color:#30463d; font-size:10px; }
+.settings-action-list button small { color:#899790; font-size:9px; }
+.settings-action-list button > svg:last-child { color:#9aa79f; }
+.settings-account-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.settings-account-actions button { display:inline-flex; align-items:center; gap:7px; border:1px solid #e5ece8; border-radius:9px; background:#f9fbfa; padding:9px 11px; color:#52665d; font-size:9px; font-weight:750; }
+.settings-account-actions .settings-delete-action { color:#b94e49; border-color:#f0ddda; background:#fff8f7; }
+html.dark .settings-section { background:#172424; border-color:#2b3c39; }
+html.dark .settings-section-heading strong, html.dark .settings-action-list button strong { color:#e0ebe6; }
+html.dark .settings-section-heading p, html.dark .settings-action-list button small, html.dark .settings-inline-note { color:#9aaba4; }
+html.dark .settings-section-icon { background:#1b3933; color:#8be1c7; }
+html.dark .settings-profile-form input { background:#0f191a; border-color:#344541; color:#e5efeb; }
+html.dark .settings-action-list button { border-color:#293735; color:#8be1c7; }
+html.dark .settings-account-actions button { background:#1b2928; border-color:#344541; color:#dce8e3; }
+html.dark .settings-account-actions .settings-delete-action { background:#402c2b; border-color:#70413c; color:#f18b83; }
+@media(max-width:560px) {
+ .settings-page { padding:2px 12px 14px; }
+ .settings-section { padding:13px; }
+ .profile-settings-button { width:36px; padding:0; justify-content:center; }
+ .profile-settings-button > span:last-child { display:none; }
+}
