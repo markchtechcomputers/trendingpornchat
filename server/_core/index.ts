@@ -19,6 +19,9 @@ async function startServer() {
   app.get("/api/auth/google/config", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ clientId: process.env.GOOGLE_CLIENT_ID ?? "" });
   });
+  app.get("/api/auth/captcha/config", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ siteKey: process.env.TURNSTILE_SITE_KEY ?? "" });
+  });
   app.get("/api/auth/google", (req, res) => {
     const base = ENV.supabaseUrl.replace(/\/$/, "");
     const key = ENV.supabasePublishableKey;
