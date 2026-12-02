@@ -50,7 +50,7 @@ async function request<T>(table: string, options: {
     console.error(`[Supabase DB] ${options.method ?? "GET"} ${table} failed (${response.status}): ${detail.slice(0, 500)}`);
     throw new Error(`Supabase database request failed (${response.status})`);
   }
-  if (response.status === 204) return [] as T;
+  if (response.status === 204) return [] as unknown as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : []) as T;
 }
