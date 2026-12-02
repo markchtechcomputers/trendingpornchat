@@ -6,7 +6,7 @@ The interface includes an 18+ self-confirmation gate, a shareable channel link, 
 
 ## Stack
 
-React, TypeScript, Vite, Express, tRPC, Drizzle ORM, and MySQL-compatible managed persistence. Sign-in uses Manus OAuth. The provided tropical icon is used for the favicon and the default channel picture.
+React, TypeScript, Vite, Express, tRPC, and Supabase Auth. Chat application records are stored in five dedicated, RLS-enabled tables in the existing Supabase Postgres project. These tables use the `tp_chat_` prefix and do not replace or modify the main website's profile or application tables.
 
 ## Development
 
@@ -23,11 +23,19 @@ pnpm test
 pnpm build
 ```
 
-Apply the checked-in database migration with `pnpm db:migrate`. Use the platform's managed database and runtime configuration for deployed use.
-
 ## Runtime configuration
 
-The app requires the managed Manus OAuth settings and a MySQL-compatible `DATABASE_URL`. Set `INITIAL_ADMIN_EMAIL` as a protected server-side environment value to grant the initial admin role to the matching Manus account. Do not place this value in source code or client configuration. Members can only read, react, and report; server procedures enforce admin-only publishing, channel settings, post removal, and report review.
+Set these protected environment variables on the chat service:
+
+- `SUPABASE_URL` — the existing Supabase project URL.
+- `SUPABASE_PUBLISHABLE_KEY` — public key used by the chat's Supabase Auth integration.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase service-role key used by the chat API to access its own prefixed tables. Never expose this key in browser code or commit it to GitHub.
+- `INITIAL_ADMIN_EMAIL` — protected server-side email address that receives the initial chat admin role after verified sign-in.
+- `MANUS_API_URL` and `MANUS_API_KEY` — retained for the existing media storage integration.
+
+The chat database tables are `tp_chat_users`, `tp_chat_channel_settings`, `tp_chat_channel_posts`, `tp_chat_post_reactions`, and `tp_chat_post_reports`. Row-level security is enabled on all five. Access is performed only by the trusted server using the service-role key; the browser never receives that key.
+
+Do not run the legacy MySQL Drizzle migration scripts for this Supabase-backed version.
 
 ## Content boundaries
 
