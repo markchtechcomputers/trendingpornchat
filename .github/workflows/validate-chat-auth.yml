@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - supabase-auth-integration
+      - main
   pull_request:
     branches:
       - main
