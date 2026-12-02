@@ -67,6 +67,15 @@ export default function Home() {
   const turnstileController = useRef<{ reset: () => void; remove: () => void } | null>(null);
 
   useEffect(() => {
+    const showAuthError = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      toast.error(detail || "Google sign-in failed. Please try again.");
+    };
+    window.addEventListener("tp-chat-auth-error", showAuthError);
+    return () => window.removeEventListener("tp-chat-auth-error", showAuthError);
+  }, []);
+
+  useEffect(() => {
     if (!accepted || auth.loading || signedIn || !googleButtonRef.current) return;
     let active = true;
     mountGoogleSignInButton(googleButtonRef.current).catch(error => {
