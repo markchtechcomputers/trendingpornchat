@@ -90,7 +90,7 @@ export default function Home() {
     return () => { active = false; };
   }, [auth.loading, signedIn]);
 
-  const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1 });
+  const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2500, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const groupMessagesQuery = trpc.channel.groupMessages.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
@@ -145,7 +145,7 @@ export default function Home() {
     const node = feedScrollRef.current;
     if (!node || feed.length === 0 || !shouldStickToBottomRef.current) return;
     node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
-  }, [feed.length, feedQuery.dataUpdatedAt]);
+  }, [feed.length, feedQuery.dataUpdatedAt, groupMessagesQuery.dataUpdatedAt]);
 
   const openShare = () => setModal("share");
   const openAdmin = (tab: AdminTab = "post") => { setAdminTab(tab); setModal("admin"); };
