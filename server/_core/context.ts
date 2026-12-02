@@ -16,7 +16,9 @@ export async function createContext(
   try {
     user = await sdk.authenticateRequest(opts.req);
   } catch (error) {
-    // Authentication is optional for public procedures.
+    // Authentication is optional for public procedures, but keep the
+    // underlying reason visible in Render logs for production diagnosis.
+    console.error("[Auth] Could not resolve signed-in chat member:", error);
     user = null;
   }
 
