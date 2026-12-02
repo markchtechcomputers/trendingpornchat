@@ -120,7 +120,9 @@ async function prepareGoogleIdentity() {
           save(normalize(data));
           googleSignInResolve?.();
         } catch (error) {
-          googleSignInReject?.(error instanceof Error ? error : new Error("Google sign-in failed."));
+          const message = error instanceof Error ? error.message : "Google sign-in failed.";
+          googleSignInReject?.(new Error(message));
+          window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: message }));
         } finally {
           googleSignInResolve = null;
           googleSignInReject = null;
