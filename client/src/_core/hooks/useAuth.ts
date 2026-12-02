@@ -9,9 +9,28 @@ export function useAuth(_options?: UseAuthOptions) {
   const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true });
   const logoutMutation = trpc.auth.logout.useMutation();
   useEffect(() => {
-    const refresh = () => { void utils.auth.me.refetch(); };
+    let refreshing = false;
+    let active = true;
+    const refresh = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        // The Supabase session is saved before this event fires. Give the
+        // server a few chances to create/read the matching chat member row.
+        for (let attempt = 0; attempt < 5 && active; attempt++) {
+          const result = await utils.auth.me.refetch();
+          if (result.data) break;
+          if (attempt < 4) await new Promise(resolve => window.setTimeout(resolve, 600));
+        }
+      } finally {
+        refreshing = false;
+      }
+    };
     window.addEventListener("tp-chat-auth-change", refresh);
-    return () => window.removeEventListener("tp-chat-auth-change", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("tp-chat-auth-change", refresh);
+    };
   }, [utils]);
   const logout = useCallback(async () => {
     signOut();
