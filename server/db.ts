@@ -196,6 +196,13 @@ export async function createChannelPost(authorId: number, content: string) {
   });
   return { success: true };
 }
+export async function editChannelPost(postId: number, content: string) {
+  const updated = await request<DbPost[]>("tp_chat_channel_posts", {
+    method: "PATCH", query: `id=eq.${postId}&is_hidden=eq.false`,
+    body: { content }, prefer: "return=representation",
+  });
+  return { success: updated.length > 0 };
+}
 export async function hideChannelPost(postId: number) {
   await request<DbPost[]>("tp_chat_channel_posts", {
     method: "PATCH", query: `id=eq.${postId}`,

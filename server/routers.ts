@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createPostReport, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createPostReport, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -50,6 +50,12 @@ export const appRouter = router({
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(({ ctx, input }) => createChannelPost(ctx.user.id, input.content)),
+    editPost: adminProcedure.input(z.object({ postId: z.number().int().positive(), content: z.string().trim().min(1).max(30_000) }))
+      .mutation(async ({ input }) => {
+        const result = await editChannelPost(input.postId, input.content);
+        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This broadcast is no longer available." });
+        return result;
+      }),
     hidePost: adminProcedure.input(z.object({ postId: z.number().int().positive() }))
       .mutation(({ input }) => hideChannelPost(input.postId)),
     saveSettings: adminProcedure.input(z.object({ description: z.string().trim().max(800), bio: z.string().trim().max(240) }))

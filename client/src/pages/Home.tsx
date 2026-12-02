@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Radio, Send, Settings2, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Pencil, Radio, Send, Settings2, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -58,6 +58,9 @@ export default function Home() {
   const [reportDetails, setReportDetails] = useState("");
   const [postText, setPostText] = useState("");
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia[]>([]);
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
+  const [editingMedia, setEditingMedia] = useState<BroadcastMedia[]>([]);
+  const feedScrollRef = useRef<HTMLDivElement>(null);
   const [description, setDescription] = useState("");
   const [bio, setBio] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -84,13 +87,14 @@ export default function Home() {
   }, [auth.loading, signedIn]);
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1 });
-  const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1 });
+  const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 10000 });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
   const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); setSelectedMedia([]); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
   const uploadMedia = trpc.channel.uploadMedia.useMutation();
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
+  const editPost = trpc.channel.editPost.useMutation({ onSuccess: async () => { toast.success("Broadcast updated"); setEditingPostId(null); setEditingMedia([]); setSelectedMedia([]); setPostText(""); await utils.channel.feed.invalidate(); } });
   const saveSettings = trpc.channel.saveSettings.useMutation({ onSuccess: async () => { toast.success("Channel profile updated"); await utils.channel.settings.invalidate(); } });
   const uploadAvatar = trpc.channel.uploadAvatar.useMutation({ onSuccess: async () => { toast.success("Channel picture updated"); setAvatarPreview(null); await utils.channel.settings.invalidate(); } });
   const react = trpc.channel.react.useMutation({ onSuccess: () => utils.channel.feed.invalidate() });
@@ -111,7 +115,13 @@ export default function Home() {
   }, [modal]);
 
   const channel = settingsQuery.data;
-  const feed = feedQuery.data ?? [];
+  const feed = [...(feedQuery.data ?? [])].reverse();
+  useEffect(() => {
+    if (!feedScrollRef.current || feed.length === 0) return;
+    const node = feedScrollRef.current;
+    node.scrollTop = node.scrollHeight;
+  }, [feed.length, feedQuery.dataUpdatedAt]);
+
   const openShare = () => setModal("share");
   const openAdmin = (tab: AdminTab = "post") => { setAdminTab(tab); setModal("admin"); };
   const copyLink = async () => {
@@ -148,10 +158,12 @@ export default function Home() {
         const result = await uploadMedia.mutateAsync({ dataUrl, label: item.label.trim() || item.file.name });
         uploaded.push(result);
       }
-      const content = uploaded.length
-        ? MEDIA_POST_PREFIX + JSON.stringify({ text: postText.trim(), media: uploaded })
+      const media = [...editingMedia, ...uploaded];
+      const content = media.length
+        ? MEDIA_POST_PREFIX + JSON.stringify({ text: postText.trim(), media })
         : postText.trim();
-      publish.mutate({ content });
+      if (editingPostId !== null) editPost.mutate({ postId: editingPostId, content });
+      else publish.mutate({ content });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Media upload failed. Please try again.");
     }
@@ -192,10 +204,10 @@ export default function Home() {
         <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
-      <div className="feed-scroll">
+      <div className="feed-scroll" ref={feedScrollRef}>
         <div className="feed-day-label"><span /> LATEST BROADCASTS <span /></div>
         {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can react, but only admins can publish.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
-          <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu"><button className="icon-button small" aria-label="Post options" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button>{isAdmin && <button className="icon-button small remove-post" title="Remove from channel" onClick={() => { if (confirm("Remove this post from the channel feed?")) hidePost.mutate({ postId: post.id }); }}><X size={16} /></button>}</div></div>
+          <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { const parsed = parseBroadcastContent(post.content); setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div></div>
             {parseBroadcastContent(post.content).text && <p className="post-content">{parseBroadcastContent(post.content).text}</p>}
             {parseBroadcastContent(post.content).media.length > 0 && <div className="post-media-collection">
               <div className="media-collection-heading"><span><ImagePlus size={14} /> MEDIA COLLECTION</span><small>{parseBroadcastContent(post.content).media.length} items</small></div>
@@ -231,10 +243,11 @@ export default function Home() {
 
     {modal === "admin" && isAdmin && <Modal title="Channel management" subtitle="You’re in control of what the channel publishes." onClose={() => setModal(null)} wide>
       <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button></div>
-      {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">Broadcast caption</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
+      {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">{editingPostId !== null ? "Edit broadcast caption" : "Broadcast caption"}</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
         <div className="media-picker-panel"><div className="media-picker-top"><div><strong>Photos & videos</strong><p>Add up to 12 items to one broadcast. Each item gets its own open and download links.</p></div><label className="media-select-button"><ImagePlus size={15} /> Add media<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={event => { addMediaFiles(event.target.files); event.currentTarget.value = ""; }} /></label></div>
+          {editingMedia.length > 0 && <div className="existing-media-note"><strong>{editingMedia.length} existing media item(s)</strong><span>These stay attached when you save this edit.</span></div>}
           {selectedMedia.length > 0 && <div className="selected-media-list">{selectedMedia.map(item => <div className="selected-media-row" key={item.id}><span className="selected-media-icon">{item.file.type.startsWith("video/") ? <FileVideo size={17} /> : <ImagePlus size={17} />}</span><div className="selected-media-info"><input aria-label="Media label" value={item.label} maxLength={80} onChange={event => setSelectedMedia(current => current.map(media => media.id === item.id ? { ...media, label: event.target.value } : media))} /><small>{item.file.name} · {(item.file.size / (1024 * 1024)).toFixed(1)} MB</small></div><button type="button" className="icon-button small" aria-label={`Remove ${item.file.name}`} onClick={() => setSelectedMedia(current => current.filter(media => media.id !== item.id))}><X size={15} /></button></div>)}</div>}
-        </div><div className="composer-bottom"><span>{postText.length}/3000 · {selectedMedia.length}/12 media items · 18 MB max each</span><Button className="modal-primary" disabled={(!postText.trim() && selectedMedia.length === 0) || publish.isPending || uploadMedia.isPending}><Send size={15} /> {uploadMedia.isPending ? "Uploading media…" : publish.isPending ? "Publishing…" : "Publish broadcast"}</Button></div></form>}
+        </div><div className="composer-bottom"><span>{postText.length}/3000 · {editingMedia.length + selectedMedia.length}/12 media items · 18 MB max each</span><div className="composer-actions">{editingPostId !== null && <Button type="button" className="outline-button" onClick={() => { setEditingPostId(null); setEditingMedia([]); setSelectedMedia([]); setPostText(""); }}>Cancel edit</Button>}<Button className="modal-primary" disabled={(!postText.trim() && selectedMedia.length + editingMedia.length === 0) || publish.isPending || editPost.isPending || uploadMedia.isPending}><Send size={15} /> {uploadMedia.isPending ? "Uploading media…" : editPost.isPending ? "Saving…" : publish.isPending ? "Publishing…" : editingPostId !== null ? "Save changes" : "Publish broadcast"}</Button></div></div></form>}
       {adminTab === "settings" && <form className="admin-form settings-form" onSubmit={event => { event.preventDefault(); saveSettings.mutate({ description, bio }); }}><div className="avatar-editor"><div className="avatar-editor-image"><Icon src={avatarPreview || channel?.avatarUrl} /></div><div><strong>Channel picture</strong><p>Square PNG, JPG or WebP · up to 2 MB</p><label className="upload-button"><ImagePlus size={15} /> {uploadAvatar.isPending ? "Uploading…" : "Upload picture"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAvatar(event.target.files?.[0])} disabled={uploadAvatar.isPending} /></label></div></div>
         <label className="field-label" htmlFor="channel-bio">Bio <span>{bio.length}/240</span></label><input id="channel-bio" maxLength={240} value={bio} onChange={event => setBio(event.target.value)} placeholder="A short line about your channel" />
         <label className="field-label" htmlFor="channel-description">Description <span>{description.length}/800</span></label><textarea id="channel-description" maxLength={800} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell members what to expect from this channel" />
