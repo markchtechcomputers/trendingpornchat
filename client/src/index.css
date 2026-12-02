@@ -228,3 +228,28 @@ html.dark .group-message-composer input{background:#0f191a;border-color:#344541;
 html.dark .group-toggle-button{background:#1b3933;border-color:#34564a;color:#8be1c7}
 html.dark .group-toggle-button.is-open{background:#402c2b;border-color:#70413c;color:#f18b83}
 @media(max-width:740px){.group-chat-section{margin:20px 0 12px;padding:13px}.group-message-composer{padding:9px 12px}.group-toggle-button{height:31px;padding:0 8px;font-size:8px}}
+
+
+/* Owner-only administrator management */
+.admin-members-panel{padding:18px 20px 22px}
+.admin-members-intro strong{font-size:13px;color:#243b32}
+.admin-members-intro p{font-size:10px;line-height:1.6;color:#82918a;margin:5px 0 16px}
+.admin-members-list{display:flex;flex-direction:column;gap:8px}
+.admin-member-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e7eeea;border-radius:11px;background:#fff}
+.admin-member-avatar{width:31px;height:31px;display:grid;place-items:center;flex:none;border-radius:50%;background:#e8f5ef;color:#26785f;font-size:11px;font-weight:800}
+.admin-member-details{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.admin-member-details strong{font-size:10px;color:#30463d}
+.admin-member-details span{font-size:9px;color:#89968f;overflow-wrap:anywhere}
+.admin-role-pill{font-size:8px;font-weight:800;letter-spacing:.06em;color:#87938d;background:#f1f4f2;border-radius:20px;padding:5px 7px}
+.admin-role-pill.is-admin{background:#e8f7ef;color:#258062}
+.member-role-action{border:1px solid #cfe5d9;background:#f3faf6;color:#27765f;border-radius:8px;padding:7px 9px;font-size:9px;font-weight:800;white-space:nowrap}
+.member-role-action.remove{border-color:#efd8d5;background:#fff7f6;color:#b34e47}
+.member-role-action:disabled{opacity:.5}
+.admin-members-empty{font-size:10px;color:#89968f;padding:16px}
+html.dark .admin-members-intro strong,html.dark .admin-member-details strong{color:#e0ebe6}
+html.dark .admin-member-row{background:#172424;border-color:#2b3c39}
+html.dark .admin-role-pill{background:#2b3734;color:#b1beb8}
+html.dark .admin-role-pill.is-admin{background:#1c4237;color:#8be1c7}
+html.dark .member-role-action{background:#1b3933;border-color:#34564a;color:#8be1c7}
+html.dark .member-role-action.remove{background:#402c2b;border-color:#70413c;color:#f18b83}
+@media(max-width:560px){.admin-member-row{flex-wrap:wrap}.admin-member-details{min-width:calc(100% - 50px)}.admin-role-pill{margin-left:41px}.member-role-action{margin-left:auto}}

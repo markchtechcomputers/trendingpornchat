@@ -100,6 +100,20 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     });
   }
 }
+export async function listChannelMembers() {
+  const rows = await request<DbUser[]>("tp_chat_users", {
+    query: "select=id,name,email,role,created_at&order=created_at.asc&limit=1000",
+  });
+  return rows.map(row => ({ id: row.id, name: row.name || "Member", email: row.email || "", role: row.role }));
+}
+export async function setChannelMemberRole(userId: number, role: "user" | "admin") {
+  const rows = await request<DbUser[]>("tp_chat_users", {
+    method: "PATCH", query: `id=eq.${userId}`,
+    body: { role, updated_at: new Date().toISOString() }, prefer: "return=representation",
+  });
+  return { success: rows.length > 0 };
+}
+
 export async function getUserByOpenId(openId: string): Promise<User | undefined> {
   const rows = await request<DbUser[]>("tp_chat_users", {
     query: `select=*&open_id=eq.${encodeURIComponent(openId)}&limit=1`,

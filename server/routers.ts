@@ -1,14 +1,23 @@
 import { COOKIE_NAME } from "@shared/const";
+import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, resolvePostReport, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
+function isChannelOwner(email?: string | null) {
+  const ownerEmail = ENV.initialAdminEmail.trim().toLowerCase();
+  return Boolean(ownerEmail && email?.trim().toLowerCase() === ownerEmail);
+}
+const ownerProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (!isChannelOwner(ctx.user.email)) throw new TRPCError({ code: "FORBIDDEN", message: "Only the channel owner can manage admins." });
+  return next();
+});
 
 export const appRouter = router({
   system: systemRouter,
@@ -28,6 +37,15 @@ export const appRouter = router({
   }),
   channel: router({
     settings: protectedProcedure.query(() => ensureChannelSettings()),
+    ownerStatus: protectedProcedure.query(({ ctx }) => ({ isOwner: isChannelOwner(ctx.user.email) })),
+    adminMembers: ownerProcedure.query(() => listChannelMembers()),
+    setMemberAdmin: ownerProcedure.input(z.object({ userId: z.number().int().positive(), makeAdmin: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        if (input.userId === ctx.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot change your own owner access here." });
+        const result = await setChannelMemberRole(input.userId, input.makeAdmin ? "admin" : "user");
+        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "Member not found." });
+        return result;
+      }),
     feed: protectedProcedure.query(({ ctx }) => getChannelFeed(ctx.user.id)),
     groupMessages: protectedProcedure.query(() => getGroupChatMessages()),
     setGroupOpen: adminProcedure.input(z.object({ open: z.boolean() }))

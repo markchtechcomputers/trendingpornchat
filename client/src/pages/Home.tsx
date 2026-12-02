@@ -15,7 +15,7 @@ const REASONS = [
   ["illegal", "Illegal or exploitative content"],
   ["other", "Other concern"],
 ] as const;
-type AdminTab = "post" | "settings" | "reports";
+type AdminTab = "post" | "settings" | "reports" | "admins";
 type SelectedMedia = { id: string; file: File; label: string };
 type BroadcastMedia = { url: string; label: string; type: "image" | "video"; fileName: string };
 const MEDIA_POST_PREFIX = "TP_MEDIA_V1:";
@@ -95,6 +95,10 @@ export default function Home() {
   const groupMessagesQuery = trpc.channel.groupMessages.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
+  const ownerStatusQuery = trpc.channel.ownerStatus.useQuery(undefined, { enabled: signedIn, retry: 1 });
+  const isOwner = Boolean(ownerStatusQuery.data?.isOwner);
+  const adminMembersQuery = trpc.channel.adminMembers.useQuery(undefined, { enabled: signedIn && isOwner && modal === "admin" && adminTab === "admins" });
+  const setMemberAdmin = trpc.channel.setMemberAdmin.useMutation({ onSuccess: async () => { toast.success("Admin access updated"); await adminMembersQuery.refetch(); }, onError: error => toast.error(error.message) });
   const utils = trpc.useUtils();
   const deleteAccount = trpc.auth.deleteMyAccount.useMutation({
     onSuccess: async () => {
@@ -285,7 +289,7 @@ export default function Home() {
     </Modal>}
 
     {modal === "admin" && isAdmin && <Modal title="Channel management" subtitle="You’re in control of what the channel publishes." onClose={() => setModal(null)} wide>
-      <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button></div>
+      <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button>{isOwner && <button className={adminTab === "admins" ? "current" : ""} onClick={() => setAdminTab("admins")}><ShieldCheck size={15} /> Admins</button>}</div>
       {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">{editingPostId !== null ? "Edit broadcast caption" : "Broadcast caption"}</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
         <div className="media-picker-panel"><div className="media-picker-top"><div><strong>Photos & videos</strong><p>Add up to 12 items to one broadcast. Each item gets its own open and download links.</p></div><label className="media-select-button"><ImagePlus size={15} /> Add media<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={event => { addMediaFiles(event.target.files); event.currentTarget.value = ""; }} /></label></div>
           {editingMedia.length > 0 && <div className="existing-media-note"><strong>{editingMedia.length} existing media item(s)</strong><span>These stay attached when you save this edit.</span></div>}
@@ -295,6 +299,15 @@ export default function Home() {
         <label className="field-label" htmlFor="channel-bio">Bio <span>{bio.length}/240</span></label><input id="channel-bio" maxLength={240} value={bio} onChange={event => setBio(event.target.value)} placeholder="A short line about your channel" />
         <label className="field-label" htmlFor="channel-description">Description <span>{description.length}/800</span></label><textarea id="channel-description" maxLength={800} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell members what to expect from this channel" />
         <div className="composer-bottom"><span>Channel name stays Trending Now.</span><Button className="modal-primary" disabled={saveSettings.isPending}><Check size={15} /> {saveSettings.isPending ? "Saving…" : "Save profile"}</Button></div></form>}
+      {adminTab === "admins" && isOwner && <div className="admin-members-panel">
+        <div className="admin-members-intro"><strong>Manage administrators</strong><p>Promote existing channel members to admins or remove their admin access. Only the owner can change these roles.</p></div>
+        {adminMembersQuery.isLoading ? <div className="empty-reports"><div className="loading-spinner" /></div> : adminMembersQuery.isError ? <p className="admin-members-empty">Could not load members. Try again.</p> : <div className="admin-members-list">{(adminMembersQuery.data ?? []).map(member => <article className="admin-member-row" key={member.id}>
+          <div className="admin-member-avatar">{(member.name || member.email || "M").slice(0,1).toUpperCase()}</div>
+          <div className="admin-member-details"><strong>{member.name || "Member"}</strong><span>{member.email || "No email available"}</span></div>
+          <span className={member.role === "admin" ? "admin-role-pill is-admin" : "admin-role-pill"}>{member.role === "admin" ? "ADMIN" : "MEMBER"}</span>
+          {member.id !== auth.user?.id && <button className={member.role === "admin" ? "member-role-action remove" : "member-role-action"} disabled={setMemberAdmin.isPending} onClick={() => { const makeAdmin = member.role !== "admin"; if (window.confirm(makeAdmin ? `Make ${member.name || member.email} an admin? They will be able to publish and manage the channel.` : `Remove admin access from ${member.name || member.email}?`)) setMemberAdmin.mutate({ userId: member.id, makeAdmin }); }}>{member.role === "admin" ? "Remove admin" : "Make admin"}</button>}
+        </article>)}</div>}
+      </div>}
       {adminTab === "reports" && <div className="reports-panel">{reportsQuery.isLoading ? <div className="empty-reports"><div className="loading-spinner" /></div> : reportsQuery.data?.length ? reportsQuery.data.map(item => <article className="report-card" key={item.id}><div className="report-card-head"><span className={`report-status ${item.status}`}>{item.status === "open" ? "NEEDS REVIEW" : "REVIEWED"}</span><time>{new Date(item.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div><strong>{REASONS.find(([value]) => value === item.reason)?.[1] || item.reason}</strong><p className="report-quoted">“{item.postContent}”</p>{item.details && <p className="report-detail-text">{item.details}</p>}<div className="report-card-actions">{item.status === "open" && <><button className="outline-button" onClick={() => resolveReport.mutate({ reportId: item.id })}><Check size={14} /> Mark reviewed</button><button className="danger-button" onClick={() => hidePost.mutate({ postId: item.postId })}><X size={14} /> Remove post</button></>}</div></article>) : <div className="empty-reports"><ShieldCheck size={23} /><p>No reports to review. Reports will appear here.</p></div>}</div>}
     </Modal>}
   </main>;
