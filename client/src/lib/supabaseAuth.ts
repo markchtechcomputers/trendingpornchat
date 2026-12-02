@@ -135,19 +135,33 @@ async function prepareGoogleIdentity() {
   return googleIdentityReady;
 }
 
+// Warm up Google's library and fetch the public client ID as soon as this module loads.
+// This avoids waiting for network requests after the user clicks, which can cause browsers
+// to lose the user gesture and block Google's sign-in window.
+void prepareGoogleIdentity().catch(error => {
+  console.warn("[Google sign-in] Preload failed:", error);
+});
+
 export async function signInWithGoogle() {
+  // The identity script/config should already be loaded before the click.
   await prepareGoogleIdentity();
   return new Promise<void>((resolve, reject) => {
     googleSignInResolve = resolve;
     googleSignInReject = reject;
     const google = (window as any).google;
-    google.accounts.id.prompt((notification: any) => {
-      if (notification?.isNotDisplayed?.()) {
-        googleSignInResolve = null;
-        googleSignInReject = null;
-        reject(new Error("Google sign-in prompt was blocked. Please allow Google sign-in pop-ups and try again."));
-      }
-    });
+    try {
+      google.accounts.id.prompt((notification: any) => {
+        if (notification?.isNotDisplayed?.()) {
+          googleSignInResolve = null;
+          googleSignInReject = null;
+          reject(new Error("Google sign-in could not open. Allow pop-ups for chat.trendingporn.top and try again."));
+        }
+      });
+    } catch (error) {
+      googleSignInResolve = null;
+      googleSignInReject = null;
+      reject(error instanceof Error ? error : new Error("Google sign-in could not open."));
+    }
   });
 }
 export function signOut() { save(null); }
