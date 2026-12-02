@@ -449,7 +449,13 @@ export async function editCommunityChannel(id:number,name:string,description:str
  const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"PATCH",query:`id=eq.${id}&is_archived=eq.false`,body:{name,description},prefer:"return=representation"});if(!rows.length)throw new Error("Channel not found.");return{success:true};
 }
 export async function removeCommunityChannel(id:number){
- const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"PATCH",query:`id=eq.${id}&is_archived=eq.false`,body:{is_archived:true},prefer:"return=representation"});if(!rows.length)throw new Error("Channel not found.");return{success:true};
+ const current=await request<ChannelRow[]>("tp_chat_channels",{query:`select=id,is_archived&id=eq.${id}&is_archived=eq.false&limit=1`});
+ if(!current.length)throw new Error("Channel not found.");
+ await request("tp_chat_channel_messages",{method:"DELETE",query:`channel_id=eq.${id}`});
+ await request("tp_chat_channel_members",{method:"DELETE",query:`channel_id=eq.${id}`});
+ const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"DELETE",query:`id=eq.${id}`,prefer:"return=representation"});
+ if(!rows.length)throw new Error("Channel could not be deleted.");
+ return{success:true};
 }
 export async function createCommunityCallSignal(input:{callId:string;senderId:number;recipientId:number;signalType:"offer"|"answer"|"ice"|"hangup"|"reject";payload?:Record<string,unknown>}){
  const friendship=await friendshipFor(Number(input.payload?.friendshipId),input.senderId);
