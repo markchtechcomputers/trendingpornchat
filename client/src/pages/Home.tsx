@@ -1,4 +1,3 @@
-import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -56,6 +55,10 @@ export default function Home() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [qrData, setQrData] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authBusy, setAuthBusy] = useState(false);
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
@@ -119,8 +122,21 @@ export default function Home() {
   if (!signedIn) return <main className="signin-screen"><div className="signin-orbit orbit-one" /><div className="signin-orbit orbit-two" /><section className="signin-card">
     <Icon className="signin-icon" /><div className="gate-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
     <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
-    <Button className="signin-button" onClick={() => { try { startLogin(); } catch { toast.error("Sign-in is unavailable right now"); } }}>Continue with Manus <ArrowDownToLine size={16} /></Button>
-    <button className="subtle-button" onClick={() => { try { void auth.logout(); } catch {} }}>Already signed in elsewhere? Refresh account</button>
+    <Button className="signin-button" disabled={authBusy} onClick={async () => { try { await auth.signInWithGoogle(); } catch (error) { toast.error(error instanceof Error ? error.message : "Google sign-in failed"); } }}>Continue with Google <ArrowDownToLine size={16} /></Button>
+    <div className="signin-safety">OR USE EMAIL</div>
+    <form className="chat-auth-form" onSubmit={async event => {
+      event.preventDefault(); setAuthBusy(true);
+      try {
+        if (authMode === "signin") { await auth.signInWithPassword(authEmail.trim(), authPassword); toast.success("Signed in successfully"); }
+        else { const active = await auth.signUp(authEmail.trim(), authPassword); toast.success(active ? "Account created" : "Check your email to confirm your account"); }
+      } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); }
+      finally { setAuthBusy(false); }
+    }}>
+      <input type="email" autoComplete="email" required placeholder="Email address" value={authEmail} onChange={event => setAuthEmail(event.target.value)} />
+      <input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="Password (at least 6 characters)" value={authPassword} onChange={event => setAuthPassword(event.target.value)} />
+      <Button className="signin-button" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in with email" : "Create account"}</Button>
+    </form>
+    <button className="subtle-button" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "New here? Create an account" : "Already registered? Sign in"}</button>
     <div className="signin-safety"><ShieldCheck size={15} /> 18+ only · respectful content · admin-moderated</div>
   </section></main>;
 
