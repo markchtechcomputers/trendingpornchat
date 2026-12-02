@@ -36,7 +36,19 @@ export const appRouter = router({
         if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
         return result;
       }),
-    publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(3000) }))
+    uploadMedia: adminProcedure.input(z.object({ dataUrl: z.string().max(24_000_000), label: z.string().trim().min(1).max(100) }))
+      .mutation(async ({ input }) => {
+        const match = /^data:(image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+        if (!match) throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported media format." });
+        const mime = match[1];
+        const data = Buffer.from(match[2], "base64");
+        if (!data.length || data.length > 18 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Each media file must be 18 MB or smaller." });
+        const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+        const extension = extensions[mime];
+        const uploaded = await storagePutPublic(`channel/media-${Date.now()}-${crypto.randomUUID()}.${extension}`, data, mime);
+        return { url: uploaded.url, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
+      }),
+    publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(({ ctx, input }) => createChannelPost(ctx.user.id, input.content)),
     hidePost: adminProcedure.input(z.object({ postId: z.number().int().positive() }))
       .mutation(({ input }) => hideChannelPost(input.postId)),
