@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
+import { mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Radio, Send, Settings2, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
@@ -60,7 +60,10 @@ export default function Home() {
   const [authPassword, setAuthPassword] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authBusy, setAuthBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
   const googleButtonRef = useRef<HTMLDivElement>(null);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileController = useRef<{ reset: () => void; remove: () => void } | null>(null);
 
   useEffect(() => {
     if (!accepted || auth.loading || signedIn || !googleButtonRef.current) return;
@@ -70,6 +73,29 @@ export default function Home() {
     });
     return () => { active = false; };
   }, [accepted, auth.loading, signedIn]);
+
+  useEffect(() => {
+    if (!accepted || auth.loading || signedIn || authMode !== "signup" || !turnstileRef.current) {
+      turnstileController.current?.remove();
+      turnstileController.current = null;
+      setTurnstileToken("");
+      return;
+    }
+    let active = true;
+    mountTurnstileWidget(turnstileRef.current, token => {
+      if (active) setTurnstileToken(token);
+    }).then(controller => {
+      if (active) turnstileController.current = controller;
+      else controller.remove();
+    }).catch(error => {
+      if (active) toast.error(error instanceof Error ? error.message : "Security check could not load");
+    });
+    return () => {
+      active = false;
+      turnstileController.current?.remove();
+      turnstileController.current = null;
+    };
+  }, [accepted, auth.loading, signedIn, authMode]);
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: accepted && signedIn, retry: 1 });
@@ -139,13 +165,14 @@ export default function Home() {
       event.preventDefault(); setAuthBusy(true);
       try {
         if (authMode === "signin") { await auth.signInWithPassword(authEmail.trim(), authPassword); toast.success("Signed in successfully"); }
-        else { const active = await auth.signUp(authEmail.trim(), authPassword); toast.success(active ? "Account created" : "Check your email to confirm your account"); }
-      } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); }
+        else { const active = await auth.signUp(authEmail.trim(), authPassword, turnstileToken); toast.success(active ? "Account created" : "Check your email to confirm your account"); turnstileController.current?.reset(); }
+      } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); if (authMode === "signup") turnstileController.current?.reset(); }
       finally { setAuthBusy(false); }
     }}>
       <input type="email" autoComplete="email" required placeholder="Email address" value={authEmail} onChange={event => setAuthEmail(event.target.value)} />
       <input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="Password (at least 6 characters)" value={authPassword} onChange={event => setAuthPassword(event.target.value)} />
-      <Button className="signin-button" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in with email" : "Create account"}</Button>
+      {authMode === "signup" && <div className="turnstile-wrap"><div ref={turnstileRef} /><span className="turnstile-caption">Protected by Cloudflare Turnstile</span></div>}
+      <Button className="signin-button" type="submit" disabled={authBusy || (authMode === "signup" && !turnstileToken)}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in with email" : "Create account"}</Button>
     </form>
     <button className="subtle-button" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "New here? Create an account" : "Already registered? Sign in"}</button>
     <div className="signin-safety"><ShieldCheck size={15} /> 18+ only · respectful content · admin-moderated</div>
