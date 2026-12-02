@@ -18,8 +18,8 @@ export function useAuth(_options?: UseAuthOptions) {
         // The Supabase session is saved before this event fires. Give the
         // server a few chances to create/read the matching chat member row.
         for (let attempt = 0; attempt < 5 && active; attempt++) {
-          await utils.auth.me.refetch();
-          if (utils.auth.me.getData()) break;
+          const result = await meQuery.refetch();
+          if (result.data) break;
           if (attempt < 4) await new Promise(resolve => window.setTimeout(resolve, 600));
         }
       } finally {
