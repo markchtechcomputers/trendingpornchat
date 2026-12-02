@@ -263,7 +263,7 @@ class SDKServer {
     if (authorization?.startsWith("Bearer ") && ENV.supabaseUrl && ENV.supabasePublishableKey) {
       const accessToken = authorization.slice(7);
       try {
-        const response = await fetch(`${ENV.supabaseUrl.replace(/\\/$/, "")}/auth/v1/user`, {
+        const response = await fetch(`${ENV.supabaseUrl.replace(/\/$/, "")}/auth/v1/user`, {
           headers: { apikey: ENV.supabasePublishableKey, Authorization: `Bearer ${accessToken}` },
         });
         if (response.ok) {
