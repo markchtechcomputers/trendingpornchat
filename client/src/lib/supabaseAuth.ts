@@ -1,5 +1,4 @@
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+// These are public Supabase client settings. Keep the defaults so OAuth still works\n// when a host does not inject Vite variables into its Docker build.\nconst SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "https://voktoxsxbyzhfmthmuzn.supabase.co";\nconst SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) || "sb_publishable_Y38R3cWY9x5vunVJ1us4jQ_QO4uXMoW";
 const STORAGE_KEY = "tp-chat-supabase-session";
 
 export type AuthSession = {
@@ -10,7 +9,6 @@ export type AuthSession = {
 };
 
 function configured() {
-  if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error("Chat sign-in is not configured yet. Please try again later.");
   return { url: SUPABASE_URL.replace(/\/$/, ""), key: SUPABASE_KEY };
 }
 function save(session: AuthSession | null) {
