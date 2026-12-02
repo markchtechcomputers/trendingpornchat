@@ -67,3 +67,29 @@ button,input,textarea,select { font:inherit; } button { border:0; }
 .google-signin-button{background:#fff!important;color:#202124!important;border:1px solid #dadce0!important;box-shadow:0 1px 2px #00000012!important;gap:11px}.google-signin-button:hover{background:#f8faff!important;border-color:#c6cbd1!important}.google-logo{width:19px;height:19px;flex:none}.google-signin-button span{font-weight:600}
 
 .google-signin-mount{width:100%;min-height:44px;display:flex;justify-content:center;align-items:center;margin:0 0 2px}.google-signin-mount>div{max-width:100%}
+
+
+/* Refined, centered sign-in experience */
+.signin-screen{min-height:100svh;padding:28px 18px;background:radial-gradient(ellipse at 50% 0%,#1b4440 0,#122426 43%,#0d1719 100%);}
+.signin-orbit{display:none}
+.signin-card{width:min(100%,430px);padding:34px 34px 28px;border:1px solid #ffffff16;border-radius:24px;background:linear-gradient(155deg,#192d2eF2,#142325F5);box-shadow:0 28px 90px #050c0dcc;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.signin-icon{width:76px;height:76px;border-radius:23px;margin:0 auto 20px;object-fit:cover;box-shadow:0 0 0 5px #ffffff0a,0 12px 30px #0004;}
+.signin-card>.gate-kicker{justify-content:center;font-size:9px;letter-spacing:.19em;}
+.signin-card h1{font-size:clamp(32px,7vw,39px);line-height:1.12;letter-spacing:-.055em;margin:17px 0 12px;text-align:center;}
+.signin-card>p{max-width:340px;margin:0 auto 23px;font-size:13px;line-height:1.7;color:#a9b8b2;text-align:center;}
+.google-signin-wrap{width:100%;display:flex;justify-content:center;align-items:center;min-height:46px;margin:0 auto 4px;}
+.google-signin-mount{width:100%;min-height:44px;display:flex;justify-content:center;align-items:center;margin:0;}
+.google-signin-mount iframe{max-width:100%;}
+.signin-divider{width:100%;display:flex;align-items:center;gap:12px;margin:19px 0 8px;color:#81938d;font-size:9px;font-weight:700;letter-spacing:.13em;white-space:nowrap;}
+.signin-divider:before,.signin-divider:after{content:"";height:1px;flex:1;background:#ffffff19;}
+.chat-auth-form{gap:10px;margin:10px 0 0;}
+.chat-auth-form input{height:46px;border:1px solid #ffffff20;border-radius:11px;background:#101d1f;color:#f3f8f5;padding:0 14px;font-size:12px;transition:border-color .18s,box-shadow .18s;}
+.chat-auth-form input::placeholder{color:#81918b;}
+.chat-auth-form input:focus{border-color:#49c9a9;box-shadow:0 0 0 3px #49c9a91c;}
+.chat-auth-form .signin-button{height:46px;border-radius:11px;background:#45d2b0;color:#102724;font-size:12px;box-shadow:0 8px 22px #35cba522;}
+.chat-auth-form .signin-button:hover{background:#64dfc1;}
+.subtle-button{margin:15px auto 0;color:#b4c3bd;font-size:11px;}
+.subtle-button:hover{color:#54d6b5;}
+.signin-card>.signin-safety:last-child{width:100%;justify-content:center;border-top:1px solid #ffffff14;padding-top:17px;margin-top:23px;color:#879790;font-size:9px;}
+.signin-card>.signin-safety:last-child svg{color:#4bc8a8;}
+@media(max-width:480px){.signin-screen{padding:18px 14px;}.signin-card{padding:28px 21px 23px;border-radius:20px;}.signin-icon{width:68px;height:68px;border-radius:20px;margin-bottom:17px;}.signin-card h1{font-size:34px;}}
