@@ -412,3 +412,11 @@ html.dark .settings-account-actions .settings-delete-action { background:#402c2b
 html.dark .member-avatar { background:#24443b; color:#a1e8d0; }
 html.dark .settings-profile-preview strong { color:#e0ebe6; }
 html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
+
+
+/* Consistent channel branding across every feed section */
+.signin-channel-icon{width:20px;height:20px;border-radius:6px;flex:none;}
+.inline-channel-icon{width:18px;height:18px;border-radius:5px;flex:none;}
+.broadcast-channel-icon{width:15px;height:15px;border-radius:4px;flex:none;}
+.group-chat-title{display:flex;align-items:center;gap:9px;}
+.group-chat-icon{width:29px;height:29px;border-radius:8px;flex:none;}
