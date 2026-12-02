@@ -9,7 +9,7 @@ export function useAuth(_options?: UseAuthOptions) {
   const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true });
   const logoutMutation = trpc.auth.logout.useMutation();
   useEffect(() => {
-    const refresh = () => { void utils.auth.me.invalidate(); };
+    const refresh = () => { void utils.auth.me.refetch(); };
     window.addEventListener("tp-chat-auth-change", refresh);
     return () => window.removeEventListener("tp-chat-auth-change", refresh);
   }, [utils]);
@@ -30,8 +30,8 @@ export function useAuth(_options?: UseAuthOptions) {
       await signInWithPassword(email, password);
       await utils.auth.me.invalidate();
     },
-    signUp: async (email: string, password: string) => {
-      const signedIn = await signUp(email, password);
+    signUp: async (email: string, password: string, captchaToken: string) => {
+      const signedIn = await signUp(email, password, captchaToken);
       if (signedIn) await utils.auth.me.invalidate();
       return signedIn;
     },
