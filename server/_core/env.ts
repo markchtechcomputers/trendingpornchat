@@ -7,8 +7,8 @@ export const ENV = {
   // Preserve the legacy hint when supplied; otherwise roles remain application data.
   get ownerOpenId() { return process.env.OWNER_OPEN_ID ?? ""; },
   get initialAdminEmail() { return process.env.INITIAL_ADMIN_EMAIL ?? ""; },
-  get supabaseUrl() { return process.env.SUPABASE_URL ?? ""; },
-  get supabasePublishableKey() { return process.env.SUPABASE_PUBLISHABLE_KEY ?? ""; },
+  get supabaseUrl() { return process.env.SUPABASE_URL ?? "https://voktoxsxbyzhfmthmuzn.supabase.co"; },
+  get supabasePublishableKey() { return process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_Y38R3cWY9x5vunVJ1us4jQ_QO4uXMoW"; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
