@@ -1,23 +1,11 @@
-// Preconfigured storage helpers for Manus WebDev templates (V2 dual-space: public/ vs private/)
-// Uploads via Forge Server presigned URL to S3 (PUT direct).
-// - Public assets: use storagePutPublic() -> stored under public/..., rendered via /manus-storage/public/...
-// - Private assets: use storagePutPrivate() -> stored under private/... (never exposed via /manus-storage/*);
-//   persist only the object key in DB and issue short-lived signed URLs via storageGetSignedUrl(key, 300)
-//   after authenticating & authorizing the end-user in your backend.
+// Chat media storage: prefer the existing Forge storage when configured;
+// otherwise use this app's dedicated Supabase bucket. No MANUS credentials required.
 
 import { ENV } from "./_core/env";
 
 function getForgeConfig() {
-  const forgeUrl = ENV.forgeApiUrl;
-  const forgeKey = ENV.forgeApiKey;
-
-  if (!forgeUrl || !forgeKey) {
-    throw new Error(
-      "Storage config missing: set MANUS_API_URL and MANUS_API_KEY",
-    );
-  }
-
-  return { forgeUrl: forgeUrl.replace(/\/+$/, ""), forgeKey };
+  if (!ENV.forgeApiUrl || !ENV.forgeApiKey) return null;
+  return { forgeUrl: ENV.forgeApiUrl.replace(/\/+$/, ""), forgeKey: ENV.forgeApiKey };
 }
 
 function normalizeKey(relKey: string): string {
@@ -40,59 +28,59 @@ function appendHashSuffix(relKey: string): string {
   return `${relKey.slice(0, lastDot)}_${hash}${relKey.slice(lastDot)}`;
 }
 
-/**
- * @deprecated Prefer `storagePutPublic()` for publicly deliverable assets or
- * `storagePutPrivate()` for access-controlled files. Bare keys without a
- * `public/` prefix return `404` on `/manus-storage/*` under `strict_public_only`
- * and remain publicly reachable under `legacy_all`.
- */
+async function uploadToForge(key: string, data: Buffer | Uint8Array | string, contentType: string) {
+  const config = getForgeConfig();
+  if (!config) throw new Error("Forge storage is not configured.");
+  const presignUrl = new URL("v1/storage/presign/put", config.forgeUrl + "/");
+  presignUrl.searchParams.set("path", key);
+  const presignResp = await fetch(presignUrl, { headers: { Authorization: `Bearer ${config.forgeKey}` } });
+  if (!presignResp.ok) {
+    const msg = await presignResp.text().catch(() => presignResp.statusText);
+    throw new Error(`Storage presign failed (${presignResp.status}): ${msg}`);
+  }
+  const { url: s3Url } = (await presignResp.json()) as { url: string };
+  if (!s3Url) throw new Error("Forge returned empty presign URL");
+  const blob = typeof data === "string" ? new Blob([data], { type: contentType }) : new Blob([data as any], { type: contentType });
+  const uploadResp = await fetch(s3Url, { method: "PUT", headers: { "Content-Type": contentType }, body: blob });
+  if (!uploadResp.ok) throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
+  return { key, url: `/manus-storage/${key}` };
+}
+
+async function uploadToSupabase(key: string, data: Buffer | Uint8Array | string, contentType: string) {
+  const baseUrl = ENV.supabaseUrl.replace(/\/+$/, "");
+  const serviceKey = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
+  if (!baseUrl || !serviceKey) {
+    throw new Error("Chat media storage is not configured: add SUPABASE_SECRET_KEY to the chat service environment.");
+  }
+  const objectKey = key.replace(/^public\//, "");
+  const encodedPath = objectKey.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${baseUrl}/storage/v1/object/chat-media/${encodedPath}`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": contentType,
+      "x-upsert": "false",
+    },
+    body: typeof data === "string" ? data : data as any,
+  });
+  if (!response.ok) {
+    const msg = await response.text().catch(() => response.statusText);
+    throw new Error(`Chat media upload failed (${response.status}): ${msg}`);
+  }
+  return { key, url: `${baseUrl}/storage/v1/object/public/chat-media/${encodedPath}` };
+}
+
 export async function storagePut(
   relKey: string,
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
-
-  // 1. Get presigned PUT URL from Forge
-  const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
-  presignUrl.searchParams.set("path", key);
-
-  const presignResp = await fetch(presignUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
-
-  if (!presignResp.ok) {
-    const msg = await presignResp.text().catch(() => presignResp.statusText);
-    throw new Error(`Storage presign failed (${presignResp.status}): ${msg}`);
-  }
-
-  const { url: s3Url } = (await presignResp.json()) as { url: string };
-  if (!s3Url) throw new Error("Forge returned empty presign URL");
-
-  // 2. PUT file directly to S3
-  const blob =
-    typeof data === "string"
-      ? new Blob([data], { type: contentType })
-      : new Blob([data as any], { type: contentType });
-
-  const uploadResp = await fetch(s3Url, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: blob,
-  });
-
-  if (!uploadResp.ok) {
-    throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
-  }
-
-  return { key, url: `/manus-storage/${key}` };
+  if (getForgeConfig()) return uploadToForge(key, data, contentType);
+  return uploadToSupabase(key, data, contentType);
 }
 
-/**
- * Upload a publicly deliverable asset under `public/`.
- * Returns `{ key, url }` where `url` is `/manus-storage/public/...`.
- */
 export async function storagePutPublic(
   relKey: string,
   data: Buffer | Uint8Array | string,
@@ -101,12 +89,6 @@ export async function storagePutPublic(
   return storagePut(ensureSpacePrefix(relKey, "public/"), data, contentType);
 }
 
-/**
- * Upload an access-controlled private file under `private/`.
- * Returns `{ key }` only — `/manus-storage/private/*` is permanently blocked (404).
- * Store `key` in your DB and issue short-lived URLs via `storageGetSignedUrl(key, 300)`
- * after authorizing the requesting user in your backend.
- */
 export async function storagePutPrivate(
   relKey: string,
   data: Buffer | Uint8Array | string,
@@ -116,47 +98,25 @@ export async function storagePutPrivate(
   return { key };
 }
 
-/**
- * @deprecated Prefer rendering `/manus-storage/public/...` returned by
- * `storagePutPublic()` for public assets, or issuing a short-lived URL via
- * `storageGetSignedUrl(key, 300)` after backend authorization for `private/` files.
- */
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
   return { key, url: `/manus-storage/${key}` };
 }
 
-/**
- * Issue a temporary signed CDN download URL via Forge.
- * `expiresSeconds` is clamped to Forge's valid range `[60, 3600]` seconds when provided.
- */
-export async function storageGetSignedUrl(
-  relKey: string,
-  expiresSeconds?: number,
-): Promise<string> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
+export async function storageGetSignedUrl(relKey: string, expiresSeconds?: number): Promise<string> {
+  const config = getForgeConfig();
+  if (!config) throw new Error("Signed private media links require Forge storage configuration.");
   const key = normalizeKey(relKey);
-
-  const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
+  const getUrl = new URL("v1/storage/presign/get", config.forgeUrl + "/");
   getUrl.searchParams.set("path", key);
-  if (
-    typeof expiresSeconds === "number" &&
-    Number.isFinite(expiresSeconds) &&
-    expiresSeconds > 0
-  ) {
-    const clamped = Math.min(3600, Math.max(60, Math.floor(expiresSeconds)));
-    getUrl.searchParams.set("expires", String(clamped));
+  if (typeof expiresSeconds === "number" && Number.isFinite(expiresSeconds) && expiresSeconds > 0) {
+    getUrl.searchParams.set("expires", String(Math.min(3600, Math.max(60, Math.floor(expiresSeconds)))));
   }
-
-  const resp = await fetch(getUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
-
+  const resp = await fetch(getUrl, { headers: { Authorization: `Bearer ${config.forgeKey}` } });
   if (!resp.ok) {
     const msg = await resp.text().catch(() => resp.statusText);
     throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
   }
-
   const { url } = (await resp.json()) as { url: string };
   if (!url) throw new Error("Storage did not return a download URL");
   return url;
