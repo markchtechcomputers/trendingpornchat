@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createPostReport, ensureChannelSettings, getChannelFeed, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createPostReport, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -23,6 +23,7 @@ export const appRouter = router({
   channel: router({
     settings: protectedProcedure.query(() => ensureChannelSettings()),
     feed: protectedProcedure.query(({ ctx }) => getChannelFeed(ctx.user.id)),
+    memberCount: protectedProcedure.query(() => getChannelMemberCount()),
     react: protectedProcedure.input(z.object({ postId: z.number().int().positive(), emoji: z.enum(allowedEmojis) }))
       .mutation(async ({ ctx, input }) => {
         const result = await togglePostReaction(input.postId, ctx.user.id, input.emoji);
