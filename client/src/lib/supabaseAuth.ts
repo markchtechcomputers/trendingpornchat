@@ -186,31 +186,60 @@ export function signOut() { save(null); }
 export function currentSession() { return read(); }
 
 
-// Cloudflare Turnstile is rendered only for email account creation. The site key
-// is public and is served by the chat backend; the secret key never reaches the browser.
-export async function mountTurnstileWidget(container: HTMLElement, onToken: (token: string) => void) {
-  const configResponse = await fetch("/api/auth/captcha/config", { cache: "no-store" });
-  if (!configResponse.ok) throw new Error("Security check configuration could not be loaded.");
-  const config = await configResponse.json() as { siteKey?: string };
-  if (!config.siteKey) throw new Error("Turnstile is not configured. Set TURNSTILE_SITE_KEY on the chat service.");
+// Cloudflare Turnstile is loaded once and only when signup is opened.
+let turnstileScriptReady: Promise<void> | null = null;
+let turnstileConfigReady: Promise<string> | null = null;
+
+async function loadTurnstile() {
+  if (!turnstileConfigReady) {
+    turnstileConfigReady = fetch("/api/auth/captcha/config", { cache: "force-cache" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Security check configuration could not be loaded.");
+        const config = await response.json() as { siteKey?: string };
+        if (!config.siteKey) throw new Error("Turnstile is not configured. Set TURNSTILE_SITE_KEY on the chat service.");
+        return config.siteKey;
+      }).catch(error => {
+        turnstileConfigReady = null;
+        throw error;
+      });
+  }
+  const siteKey = await turnstileConfigReady;
   const w = window as any;
   if (!w.turnstile) {
-    await new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
-      const script = existing ?? document.createElement("script");
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      script.async = true;
-      script.defer = true;
-      script.dataset.turnstile = "true";
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("The security check could not load. Please try again."));
-      if (!existing) document.head.appendChild(script);
-    });
+    if (!turnstileScriptReady) {
+      turnstileScriptReady = new Promise<void>((resolve, reject) => {
+        const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
+        const script = existing ?? document.createElement("script");
+        const loaded = () => resolve();
+        const failed = () => reject(new Error("The security check could not load. Please try again."));
+        if (!existing) {
+          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.async = true;
+          script.defer = true;
+          script.dataset.turnstile = "true";
+          script.addEventListener("load", loaded, { once: true });
+          script.addEventListener("error", failed, { once: true });
+          document.head.appendChild(script);
+        } else {
+          script.addEventListener("load", loaded, { once: true });
+          script.addEventListener("error", failed, { once: true });
+        }
+      }).catch(error => {
+        turnstileScriptReady = null;
+        throw error;
+      });
+    }
+    await turnstileScriptReady;
   }
   if (!w.turnstile) throw new Error("The security check could not initialize.");
+  return { api: w.turnstile, siteKey };
+}
+
+export async function mountTurnstileWidget(container: HTMLElement, onToken: (token: string) => void) {
+  const { api, siteKey } = await loadTurnstile();
   container.innerHTML = "";
-  const widgetId = w.turnstile.render(container, {
-    sitekey: config.siteKey,
+  const widgetId = api.render(container, {
+    sitekey: siteKey,
     callback: (token: string) => onToken(token),
     "expired-callback": () => onToken(""),
     "error-callback": () => onToken(""),
@@ -218,7 +247,7 @@ export async function mountTurnstileWidget(container: HTMLElement, onToken: (tok
     size: "normal",
   });
   return {
-    reset() { try { w.turnstile.reset(widgetId); } catch {} onToken(""); },
-    remove() { try { w.turnstile.remove(widgetId); } catch {} container.innerHTML = ""; onToken(""); },
+    reset() { try { api.reset(widgetId); } catch {} onToken(""); },
+    remove() { try { api.remove(widgetId); } catch {} container.innerHTML = ""; onToken(""); },
   };
 }
