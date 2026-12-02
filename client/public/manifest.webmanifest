@@ -1,0 +1,19 @@
+{
+  "name": "Trending Now — Trending Porn",
+  "short_name": "Trending Now",
+  "description": "The official adults-only Trending Now broadcast channel.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101b1d",
+  "theme_color": "#101b1d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/channel-avatar.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
