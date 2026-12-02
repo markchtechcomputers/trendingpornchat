@@ -258,6 +258,43 @@ class SDKServer {
   }
 
   async authenticateRequest(req: Request): Promise<AuthenticatedUser> {
+    // Supabase Auth bearer tokens are verified against the Supabase Auth API.
+    const authorization = req.headers.authorization;
+    if (authorization?.startsWith("Bearer ") && ENV.supabaseUrl && ENV.supabasePublishableKey) {
+      const accessToken = authorization.slice(7);
+      try {
+        const response = await fetch(`${ENV.supabaseUrl.replace(/\\/$/, "")}/auth/v1/user`, {
+          headers: { apikey: ENV.supabasePublishableKey, Authorization: `Bearer ${accessToken}` },
+        });
+        if (response.ok) {
+          const identity = await response.json() as {
+            id: string; email?: string;
+            user_metadata?: Record<string, unknown>;
+            app_metadata?: Record<string, unknown>;
+          };
+          if (identity.id) {
+            const metadata = identity.user_metadata ?? {};
+            const nameValue = metadata.full_name ?? metadata.name ?? metadata.display_name;
+            const name = typeof nameValue === "string" && nameValue.trim()
+              ? nameValue.trim()
+              : (identity.email?.split("@")[0] || "Trending Now Member");
+            const provider = identity.app_metadata?.provider;
+            const openId = `supabase_${identity.id}`;
+            await db.upsertUser({
+              openId, name, email: identity.email ?? null,
+              loginMethod: typeof provider === "string" ? provider : "email",
+              lastSignedIn: new Date(),
+            });
+            const user = await db.getUserByOpenId(openId);
+            if (user) return user;
+          }
+        }
+      } catch (error) {
+        console.warn("[Auth] Supabase token verification failed:", error);
+      }
+    }
+
+    // Legacy Manus sessions remain supported during the transition.
     // 1. Prefer the session cookie (regular OAuth login).
     const cookies = this.parseCookies(req.headers.cookie);
     let sessionToken = cookies.get(COOKIE_NAME);
