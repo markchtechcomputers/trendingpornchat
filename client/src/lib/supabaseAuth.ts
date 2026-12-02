@@ -80,7 +80,7 @@ export async function signInWithPassword(email: string, password: string) {
 }
 export async function signUp(email: string, password: string, captchaToken: string) {
   if (!captchaToken) throw new Error("Complete the security check before creating your account.");
-  const data = await request("signup", { email, password, captcha_token: captchaToken, options: { emailRedirectTo: window.location.origin } });
+  const data = await request("signup", { email, password, gotrue_meta_security: { captcha_token: captchaToken }, options: { emailRedirectTo: window.location.origin } });
   if (data.access_token && data.refresh_token) save(normalize(data));
   return Boolean(data.access_token);
 }
