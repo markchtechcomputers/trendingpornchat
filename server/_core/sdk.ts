@@ -30,12 +30,9 @@ const GET_USER_INFO_WITH_JWT_PATH = `/webdev.v1.WebDevAuthPublicService/GetUserI
 
 class OAuthService {
   constructor(private client: ReturnType<typeof axios.create>) {
-    console.log("[OAuth] Initialized with baseURL:", ENV.oAuthServerUrl);
-    if (!ENV.oAuthServerUrl) {
-      console.error(
-        "[OAuth] ERROR: MANUS_OAUTH_API_URL is not configured! Set MANUS_OAUTH_API_URL environment variable."
-      );
-    }
+    // Manus OAuth is retained only for legacy callbacks and scheduled-task
+    // compatibility. Supabase handles normal member authentication.
+    // Do not emit a startup error when the optional Manus OAuth URL is absent.
   }
 
   private decodeState(state: string): string {
