@@ -422,3 +422,6 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .group-chat-icon{width:29px;height:29px;border-radius:8px;flex:none;}
 
 .community-rail-link{display:flex;align-items:center;gap:9px;margin:9px 2px 3px;padding:11px 12px;border:1px solid #dcebe1;border-radius:10px;background:#f2f8f4;color:#2f7556;text-decoration:none;font-size:10px;font-weight:800}.community-rail-link span{margin-left:auto;font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:#739a82}html.dark .community-rail-link{background:#1b3933;border-color:#34564a;color:#9be2c2}
+
+.cm-mobile-menu{display:none;border:0;background:transparent;color:#557767}
+@media(max-width:650px){.cm-mobile-menu{display:grid;place-items:center}.cm-side.mobile-open{display:flex;position:fixed;z-index:80;inset:0 auto 0 0;width:min(320px,88vw);box-shadow:12px 0 40px #0003}.cm-side.mobile-open:after{content:"";position:fixed;inset:0 0 0 min(320px,88vw);background:#0a1b1288;pointer-events:none}}
