@@ -3,7 +3,7 @@ import {Link} from "wouter";
 import {useAuth} from "@/_core/hooks/useAuth";
 import {trpc} from "@/lib/trpc";
 import {toast} from "sonner";
-import {ArrowLeft,Bell,Check,Hash,MessageCircle,Mic,MicOff,Phone,PhoneOff,Search,Send,Users,Video,VideoOff,X,Plus,Settings,LogOut,Menu} from "lucide-react";
+import {ArrowLeft,Bell,Check,Hash,MessageCircle,Mic,MicOff,Phone,PhoneOff,Search,Send,Users,Video,VideoOff,X,Plus,Settings,LogOut,Menu,ShieldCheck} from "lucide-react";
 import {useTheme} from "@/contexts/ThemeContext";
 function Avatar({name,src}:{name?:string|null;src?:string|null}){const initials=(name||"Member").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"M";return <span className="cm-avatar"><span>{initials}</span>{src&&<img src={src} alt="" onError={e=>e.currentTarget.remove()}/>}</span>}
 export default function Community(){
