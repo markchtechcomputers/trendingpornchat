@@ -391,3 +391,24 @@ html.dark .settings-account-actions .settings-delete-action { background:#402c2b
  .profile-settings-button { width:36px; padding:0; justify-content:center; }
  .profile-settings-button > span:last-child { display:none; }
 }
+
+
+/* Consistent provider profile photos across header, settings and member messages. */
+.member-avatar { position:relative; display:inline-grid; place-items:center; width:34px; height:34px; flex:0 0 34px; overflow:hidden; border-radius:50%; background:#e2f1e9; color:#28785f; font-size:10px; font-weight:800; }
+.member-avatar > span { grid-area:1/1; }
+.member-avatar > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.profile-settings-button .member-avatar { width:25px; height:25px; flex-basis:25px; font-size:9px; }
+.group-message-avatar { width:34px; height:34px; flex-basis:34px; display:inline-grid; }
+.group-message:nth-child(5n + 2) .group-message-avatar { background:#e8e9f8;color:#555ba0; }
+.group-message:nth-child(5n + 3) .group-message-avatar { background:#f8eadf;color:#a76536; }
+.group-message:nth-child(5n + 4) .group-message-avatar { background:#e3eff7;color:#3f7395; }
+.group-message:nth-child(5n + 5) .group-message-avatar { background:#f4e7ef;color:#985d7c; }
+.admin-member-avatar { width:34px; height:34px; flex:0 0 34px; font-size:10px; }
+.settings-profile-preview { display:flex; align-items:center; gap:11px; padding:11px 0 14px; }
+.settings-profile-preview .member-avatar { width:48px; height:48px; flex-basis:48px; font-size:13px; }
+.settings-profile-preview > div { display:flex; flex-direction:column; gap:4px; }
+.settings-profile-preview strong { color:#30463d; font-size:11px; }
+.settings-profile-preview span:not(.member-avatar) { color:#899790; font-size:9px; }
+html.dark .member-avatar { background:#24443b; color:#a1e8d0; }
+html.dark .settings-profile-preview strong { color:#e0ebe6; }
+html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }

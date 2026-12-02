@@ -39,6 +39,11 @@ function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; c
   return <img src={src || "/channel-avatar.png"} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
 }
 
+function MemberAvatar({ name, src, className = "" }: { name?: string | null; src?: string | null; className?: string }) {
+  const initials = (name || "Member").trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "M";
+  return <span className={`member-avatar ${className}`} aria-label={name || "Member"}><span>{initials}</span>{src && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => event.currentTarget.remove()} />}</span>;
+}
+
 function Modal({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className={`modal-card ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
@@ -236,7 +241,7 @@ export default function Home() {
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
+        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
@@ -262,7 +267,7 @@ export default function Home() {
           {!groupChatOpen && <p className="group-closed-note">Chat is paused by an admin. Previous messages are still available.</p>}
           <div className="group-message-list">
             {groupMessagesQuery.isLoading ? <p className="group-empty">Loading messages…</p> : groupMessages.length === 0 ? <p className="group-empty">No messages yet. Start the conversation.</p> : groupMessages.map(message => <article className="group-message" key={message.id}>
-              <div className="group-message-avatar" aria-hidden="true">{(message.authorName || "M").trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</div>
+              <MemberAvatar name={message.authorName} src={message.authorAvatarUrl} className="group-message-avatar" />
               <div className="group-message-bubble">
                 <div className="group-message-top"><strong>{message.authorName}</strong>
                   {isAdmin && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
@@ -283,13 +288,14 @@ export default function Home() {
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
-      <div className="detail-user"><div className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</div><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
+      <div className="detail-user"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
     </aside>
 
     {modal === "settings" && <Modal title="Settings" subtitle="Manage your profile, appearance and channel preferences." onClose={() => setModal(null)} wide>
       <div className="settings-page">
         <section className="settings-section">
-          <div className="settings-section-heading"><div><strong>Public profile</strong><p>This name is shown beside your messages to other members.</p></div><span className="settings-section-icon"><BadgeCheck size={17} /></span></div>
+          <div className="settings-section-heading"><div><strong>Public profile</strong><p>This name and photo are shown beside your messages to other members.</p></div><span className="settings-section-icon"><BadgeCheck size={17} /></span></div>
+          <div className="settings-profile-preview"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><div><strong>{auth.user?.name || "Member"}</strong><span>{auth.user?.avatarUrl ? "Google profile photo synced" : "Initials avatar · no provider photo available"}</span></div></div>
           <form className="settings-profile-form" onSubmit={event => { event.preventDefault(); saveProfile.mutate({ name: profileName.trim() }); }}>
             <label className="field-label" htmlFor="member-display-name">Display name</label>
             <input id="member-display-name" value={profileName} onChange={event => setProfileName(event.target.value)} maxLength={60} minLength={2} required placeholder="Your name" />
@@ -339,7 +345,7 @@ export default function Home() {
       {adminTab === "admins" && isOwner && <div className="admin-members-panel">
         <div className="admin-members-intro"><strong>Manage administrators</strong><p>Promote existing channel members to admins or remove their admin access. Only the owner can change these roles.</p></div>
         {adminMembersQuery.isLoading ? <div className="empty-reports"><div className="loading-spinner" /></div> : adminMembersQuery.isError ? <p className="admin-members-empty">Could not load members. Try again.</p> : <div className="admin-members-list">{(adminMembersQuery.data ?? []).map(member => <article className="admin-member-row" key={member.id}>
-          <div className="admin-member-avatar">{(member.name || member.email || "M").slice(0,1).toUpperCase()}</div>
+          <MemberAvatar name={member.name || member.email} src={member.avatarUrl} className="admin-member-avatar" />
           <div className="admin-member-details"><strong>{member.name || "Member"}</strong><span>{member.email || "No email available"}</span></div>
           <span className={member.role === "admin" ? "admin-role-pill is-admin" : "admin-role-pill"}>{member.role === "admin" ? "ADMIN" : "MEMBER"}</span>
           {member.id !== auth.user?.id && <button className={member.role === "admin" ? "member-role-action remove" : "member-role-action"} disabled={setMemberAdmin.isPending} onClick={() => { const makeAdmin = member.role !== "admin"; if (window.confirm(makeAdmin ? `Make ${member.name || member.email} an admin? They will be able to publish and manage the channel.` : `Remove admin access from ${member.name || member.email}?`)) setMemberAdmin.mutate({ userId: member.id, makeAdmin }); }}>{member.role === "admin" ? "Remove admin" : "Make admin"}</button>}

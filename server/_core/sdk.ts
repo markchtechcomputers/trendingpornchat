@@ -267,18 +267,28 @@ class SDKServer {
           const identity = await response.json() as {
             id: string; email?: string;
             user_metadata?: Record<string, unknown>;
+            identities?: Array<{ provider?: string; identity_data?: Record<string, unknown> }>;
             app_metadata?: Record<string, unknown>;
           };
           if (identity.id) {
             const metadata = identity.user_metadata ?? {};
-            const nameValue = metadata.full_name ?? metadata.name ?? metadata.display_name;
+            const googleIdentity = identity.identities?.find(item => item.provider === "google")?.identity_data ?? {};
+            const nameValue = metadata.full_name ?? metadata.name ?? metadata.display_name ?? googleIdentity.full_name ?? googleIdentity.name;
             const name = typeof nameValue === "string" && nameValue.trim()
               ? nameValue.trim()
               : (identity.email?.split("@")[0] || "Trending Now Member");
+            const pictureValue = metadata.picture ?? metadata.avatar_url ?? googleIdentity.picture ?? googleIdentity.avatar_url;
+            let avatarUrl: string | null = null;
+            if (typeof pictureValue === "string") {
+              try {
+                const picture = new URL(pictureValue);
+                if (picture.protocol === "https:" && (picture.hostname === "googleusercontent.com" || picture.hostname.endsWith(".googleusercontent.com"))) avatarUrl = picture.toString();
+              } catch { /* Ignore malformed provider profile images. */ }
+            }
             const provider = identity.app_metadata?.provider;
             const openId = `supabase_${identity.id}`;
             await db.upsertUser({
-              openId, name, email: identity.email ?? null,
+              openId, name, email: identity.email ?? null, avatarUrl,
               loginMethod: typeof provider === "string" ? provider : "email",
               lastSignedIn: new Date(),
             });

@@ -7,7 +7,7 @@ const DEFAULT_BIO = "One channel. The pulse of now.";
 const DEFAULT_AVATAR = "/channel-avatar.png";
 
 type DbUser = {
-  id: number; open_id: string; name: string | null; email: string | null;
+  id: number; open_id: string; name: string | null; avatar_url: string | null; email: string | null;
   login_method: string | null; role: "user" | "admin";
   created_at: string; updated_at: string; last_signed_in: string;
 };
@@ -57,7 +57,7 @@ async function request<T>(table: string, options: {
 }
 function toUser(row: DbUser): User {
   return {
-    id: row.id, openId: row.open_id, name: row.name, email: row.email,
+    id: row.id, openId: row.open_id, name: row.name, avatarUrl: row.avatar_url, email: row.email,
     loginMethod: row.login_method, role: row.role,
     createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at),
     lastSignedIn: new Date(row.last_signed_in),
@@ -74,7 +74,7 @@ function filterIn(values: number[]) {
   return `in.(${values.join(",")})`;
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {
+export async function upsertUser(user: InsertUser & { avatarUrl?: string | null }): Promise<void> {
   if (!user.openId) throw new Error("User openId is required for upsert");
   const initialAdminEmail = ENV.initialAdminEmail.trim().toLowerCase();
   const isInitialAdmin = Boolean(initialAdminEmail && user.email?.trim().toLowerCase() === initialAdminEmail);
@@ -83,6 +83,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   const values: Record<string, unknown> = {
     open_id: user.openId,
     name: user.name ?? existing?.name ?? null,
+    ...(user.avatarUrl ? { avatar_url: user.avatarUrl } : existing?.avatarUrl ? { avatar_url: existing.avatarUrl } : {}),
     email: user.email ?? existing?.email ?? null,
     login_method: user.loginMethod ?? existing?.loginMethod ?? null,
     last_signed_in: (user.lastSignedIn ?? new Date()).toISOString(),
@@ -102,9 +103,9 @@ export async function upsertUser(user: InsertUser): Promise<void> {
 }
 export async function listChannelMembers() {
   const rows = await request<DbUser[]>("tp_chat_users", {
-    query: "select=id,name,email,role,created_at&order=created_at.asc&limit=1000",
+    query: "select=id,name,avatar_url,email,role,created_at&order=created_at.asc&limit=1000",
   });
-  return rows.map(row => ({ id: row.id, name: row.name || "Member", email: row.email || "", role: row.role }));
+  return rows.map(row => ({ id: row.id, name: row.name || "Member", avatarUrl: row.avatar_url, email: row.email || "", role: row.role }));
 }
 export async function setChannelMemberRole(userId: number, role: "user" | "admin") {
   const rows = await request<DbUser[]>("tp_chat_users", {
@@ -208,10 +209,11 @@ export async function getGroupChatMessages() {
   });
   if (!messages.length) return [];
   const authorIds = [...new Set(messages.map(message => message.author_id))];
-  const authors = await request<DbUser[]>("tp_chat_users", { query: `select=id,name&id=${filterIn(authorIds)}` });
+  const authors = await request<DbUser[]>("tp_chat_users", { query: `select=id,name,avatar_url&id=${filterIn(authorIds)}` });
   return messages.map(message => ({
     id: message.id, content: message.content, createdAt: new Date(message.created_at),
     authorName: authors.find(author => author.id === message.author_id)?.name || "Member",
+    authorAvatarUrl: authors.find(author => author.id === message.author_id)?.avatar_url || null,
   }));
 }
 export async function createGroupChatMessage(authorId: number, content: string) {
