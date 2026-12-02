@@ -171,7 +171,7 @@ export default function Home() {
     }}>
       <input type="email" autoComplete="email" required placeholder="Email address" value={authEmail} onChange={event => setAuthEmail(event.target.value)} />
       <input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="Password (at least 6 characters)" value={authPassword} onChange={event => setAuthPassword(event.target.value)} />
-      {authMode === "signup" && <div className="turnstile-wrap"><div ref={turnstileRef} /><span className="turnstile-caption">Protected by Cloudflare Turnstile</span></div>}
+      {authMode === "signup" && <div className="turnstile-wrap"><div ref={turnstileRef} /></div>}
       <Button className="signin-button" type="submit" disabled={authBusy || (authMode === "signup" && !turnstileToken)}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in with email" : "Create account"}</Button>
     </form>
     <button className="subtle-button" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "New here? Create an account" : "Already registered? Sign in"}</button>
