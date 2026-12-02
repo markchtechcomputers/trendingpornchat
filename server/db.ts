@@ -363,3 +363,97 @@ export async function resolvePostReport(reportId: number, adminId: number) {
   });
   return { success: true };
 }
+
+
+/* Community social-chat data access. Every operation uses the existing authenticated
+   tRPC context and the server-only Supabase key. */
+type FriendRow={id:number;requester_id:number;recipient_id:number;status:string;created_at:string};
+type DirectRow={id:number;friendship_id:number;sender_id:number;content:string;created_at:string};
+type ChannelRow={id:number;name:string;slug:string;description:string;created_by:number;is_archived:boolean;created_at:string};
+type ChannelMessageRow={id:number;channel_id:number;sender_id:number;content:string;created_at:string};
+type SignalRow={id:number;call_id:string;sender_id:number;recipient_id:number;signal_type:string;payload:Record<string,unknown>|null;created_at:string};
+async function friendshipFor(id:number,userId:number){
+ const rows=await request<FriendRow[]>("tp_chat_friend_requests",{query:`select=id,requester_id,recipient_id,status,created_at&id=eq.${id}&status=eq.accepted&limit=1`});
+ const row=rows[0];return row&&(row.requester_id===userId||row.recipient_id===userId)?row:null;
+}
+async function communityUser(id:number){const rows=await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url,role&id=eq.${id}&limit=1`});return rows[0]??null;}
+export async function searchCommunityUsers(viewer:number,term:string){
+ const q=term.trim().replace(/[(),]/g," ").replace(/\s+/g," ").slice(0,60);if(q.length<2)return [];
+ const p=encodeURIComponent(`*${q}*`);
+ const rows=await request<Array<Pick<DbUser,"id"|"name"|"avatar_url"|"role">>>("tp_chat_users",{query:`select=id,name,avatar_url,role&id=neq.${viewer}&or=(name.ilike.${p},email.ilike.${p})&order=name.asc&limit=25`});
+ return rows.map(u=>({id:u.id,name:u.name||"Member",avatarUrl:u.avatar_url,role:u.role}));
+}
+export async function communityRequests(userId:number){
+ const rows=await request<FriendRow[]>("tp_chat_friend_requests",{query:`select=id,requester_id,recipient_id,status,created_at&status=eq.pending&or=(requester_id.eq.${userId},recipient_id.eq.${userId})&order=created_at.desc&limit=100`});
+ const ids=[...new Set(rows.flatMap(r=>[r.requester_id,r.recipient_id]))];
+ const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
+ return rows.map(r=>{const id=r.recipient_id===userId?r.requester_id:r.recipient_id;const u=users.find(x=>x.id===id);return{id:r.id,direction:r.recipient_id===userId?"incoming" as const:"outgoing" as const,createdAt:new Date(r.created_at),user:{id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null}};});
+}
+export async function sendCommunityRequest(from:number,to:number){
+ if(from===to)throw new Error("You cannot add yourself.");
+ if(!await communityUser(to))throw new Error("Member not found.");
+ const existing=await request<FriendRow[]>("tp_chat_friend_requests",{query:`select=id,requester_id,recipient_id,status,created_at&or=(and(requester_id.eq.${from},recipient_id.eq.${to}),and(requester_id.eq.${to},recipient_id.eq.${from}))&limit=10`});
+ if(existing.some(r=>r.status==="accepted"))throw new Error("You are already friends.");
+ if(existing.some(r=>r.status==="pending"))throw new Error("A request is already pending.");
+ await request("tp_chat_friend_requests",{method:"POST",body:{requester_id:from,recipient_id:to,status:"pending"},prefer:"return=minimal"});return{success:true};
+}
+export async function respondCommunityRequest(id:number,userId:number,accept:boolean){
+ const rows=await request<FriendRow[]>("tp_chat_friend_requests",{method:"PATCH",query:`id=eq.${id}&recipient_id=eq.${userId}&status=eq.pending`,body:{status:accept?"accepted":"declined",updated_at:new Date().toISOString()},prefer:"return=representation"});
+ if(!rows.length)throw new Error("Request is no longer available.");return{success:true};
+}
+export async function communityFriends(userId:number){
+ const rows=await request<FriendRow[]>("tp_chat_friend_requests",{query:`select=id,requester_id,recipient_id,status,created_at&status=eq.accepted&or=(requester_id.eq.${userId},recipient_id.eq.${userId})&order=updated_at.desc&limit=500`});
+ const ids=rows.map(r=>r.requester_id===userId?r.recipient_id:r.requester_id);
+ const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url,role&id=${filterIn(ids)}`}):[];
+ return rows.map(r=>{const id=r.requester_id===userId?r.recipient_id:r.requester_id;const u=users.find(x=>x.id===id);return{friendshipId:r.id,id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,role:u?.role||"user"};});
+}
+export async function communityMessages(friendshipId:number,userId:number){
+ if(!await friendshipFor(friendshipId,userId))throw new Error("Private chat requires an accepted friendship.");
+ const rows=await request<DirectRow[]>("tp_chat_direct_messages",{query:`select=id,friendship_id,sender_id,content,created_at&friendship_id=eq.${friendshipId}&order=created_at.asc&limit=500`});
+ const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
+}
+export async function sendCommunityMessage(friendshipId:number,userId:number,content:string){
+ if(!await friendshipFor(friendshipId,userId))throw new Error("Accept the friend request before messaging.");
+ const rows=await request<DirectRow[]>("tp_chat_direct_messages",{method:"POST",body:{friendship_id:friendshipId,sender_id:userId,content:content.trim()},prefer:"return=representation"});return{success:true,id:rows[0]?.id};
+}
+export async function communityChannels(userId:number){
+ const rows=await request<ChannelRow[]>("tp_chat_channels",{query:"select=id,name,slug,description,created_by,is_archived,created_at&is_archived=eq.false&order=created_at.asc&limit=200"});
+ const members=await request<Array<{channel_id:number}>>("tp_chat_channel_members",{query:`select=channel_id&user_id=eq.${userId}`});const joined=new Set(members.map(m=>m.channel_id));
+ return rows.map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,joined:joined.has(c.id),createdAt:new Date(c.created_at)}));
+}
+export async function joinCommunityChannel(channelId:number,userId:number){
+ const c=await request<ChannelRow[]>("tp_chat_channels",{query:`select=id,is_archived&id=eq.${channelId}&limit=1`});if(!c[0]||c[0].is_archived)throw new Error("Channel unavailable.");
+ await request("tp_chat_channel_members",{method:"POST",query:"on_conflict=channel_id,user_id",body:{channel_id:channelId,user_id:userId},prefer:"resolution=ignore-duplicates,return=minimal"});return{success:true};
+}
+export async function leaveCommunityChannel(channelId:number,userId:number){await request("tp_chat_channel_members",{method:"DELETE",query:`channel_id=eq.${channelId}&user_id=eq.${userId}`});return{success:true};}
+async function assertChannelMember(channelId:number,userId:number){
+ const rows=await request<Array<{channel_id:number}>>("tp_chat_channel_members",{query:`select=channel_id&channel_id=eq.${channelId}&user_id=eq.${userId}&limit=1`});if(!rows.length)throw new Error("Join this channel first.");
+}
+export async function communityChannelMessages(channelId:number,userId:number){
+ await assertChannelMember(channelId,userId);
+ const rows=await request<ChannelMessageRow[]>("tp_chat_channel_messages",{query:`select=id,channel_id,sender_id,content,created_at&channel_id=eq.${channelId}&order=created_at.asc&limit=500`});
+ const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
+}
+export async function sendCommunityChannelMessage(channelId:number,userId:number,content:string){
+ await assertChannelMember(channelId,userId);const c=await request<ChannelRow[]>("tp_chat_channels",{query:`select=id,is_archived&id=eq.${channelId}&limit=1`});if(!c[0]||c[0].is_archived)throw new Error("Channel unavailable.");
+ await request("tp_chat_channel_messages",{method:"POST",body:{channel_id:channelId,sender_id:userId,content:content.trim()},prefer:"return=minimal"});return{success:true};
+}
+export async function createCommunityChannel(name:string,slug:string,description:string,adminId:number){
+ const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"POST",body:{name,slug,description,created_by:adminId},prefer:"return=representation"});return{success:true,id:rows[0]?.id};
+}
+export async function editCommunityChannel(id:number,name:string,description:string){
+ const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"PATCH",query:`id=eq.${id}&is_archived=eq.false`,body:{name,description},prefer:"return=representation"});if(!rows.length)throw new Error("Channel not found.");return{success:true};
+}
+export async function removeCommunityChannel(id:number){
+ const rows=await request<ChannelRow[]>("tp_chat_channels",{method:"PATCH",query:`id=eq.${id}&is_archived=eq.false`,body:{is_archived:true},prefer:"return=representation"});if(!rows.length)throw new Error("Channel not found.");return{success:true};
+}
+export async function createCommunityCallSignal(input:{callId:string;senderId:number;recipientId:number;signalType:"offer"|"answer"|"ice"|"hangup"|"reject";payload?:Record<string,unknown>}){
+ const friendship=await friendshipFor(Number(input.payload?.friendshipId),input.senderId);
+ if(!friendship||(friendship.requester_id!==input.recipientId&&friendship.recipient_id!==input.recipientId))throw new Error("Calls are available only between accepted friends.");
+ await request("tp_chat_call_signals",{method:"POST",body:{call_id:input.callId,sender_id:input.senderId,recipient_id:input.recipientId,signal_type:input.signalType,payload:input.payload||{}},prefer:"return=minimal"});return{success:true};
+}
+export async function communityCallSignals(userId:number,afterId:number){
+ return request<SignalRow[]>("tp_chat_call_signals",{query:`select=id,call_id,sender_id,recipient_id,signal_type,payload,created_at&recipient_id=eq.${userId}&id=gt.${afterId}&order=id.asc&limit=100`});
+}

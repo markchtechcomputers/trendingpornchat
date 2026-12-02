@@ -6,6 +6,7 @@ import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_
 import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
+import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals } from "./db";
 import { z } from "zod";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
@@ -120,6 +121,25 @@ export const appRouter = router({
     reports: adminProcedure.query(() => getPostReports()),
     resolveReport: adminProcedure.input(z.object({ reportId: z.number().int().positive() }))
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
+  }),
+  community: router({
+    searchUsers: protectedProcedure.input(z.object({q:z.string().trim().min(2).max(60)})).query(({ctx,input})=>searchCommunityUsers(ctx.user.id,input.q)),
+    requests: protectedProcedure.query(({ctx})=>communityRequests(ctx.user.id)),
+    friends: protectedProcedure.query(({ctx})=>communityFriends(ctx.user.id)),
+    sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
+    respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
+    messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
+    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
+    channels: protectedProcedure.query(({ctx})=>communityChannels(ctx.user.id)),
+    joinChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>joinCommunityChannel(input.channelId,ctx.user.id)),
+    leaveChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>leaveCommunityChannel(input.channelId,ctx.user.id)),
+    channelMessages: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).query(({ctx,input})=>communityChannelMessages(input.channelId,ctx.user.id)),
+    sendChannelMessage: protectedProcedure.input(z.object({channelId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(({ctx,input})=>sendCommunityChannelMessage(input.channelId,ctx.user.id,input.content)),
+    createChannel: adminProcedure.input(z.object({name:z.string().trim().min(2).max(50),description:z.string().trim().max(240).default("")})).mutation(({ctx,input})=>{const slug=input.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);return createCommunityChannel(input.name,slug,input.description,ctx.user.id);}),
+    updateChannel: adminProcedure.input(z.object({channelId:z.number().int().positive(),name:z.string().trim().min(2).max(50),description:z.string().trim().max(240)})).mutation(({input})=>editCommunityChannel(input.channelId,input.name,input.description)),
+    deleteChannel: adminProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({input})=>removeCommunityChannel(input.channelId)),
+    sendCallSignal: protectedProcedure.input(z.object({callId:z.string().uuid(),recipientId:z.number().int().positive(),signalType:z.enum(["offer","answer","ice","hangup","reject"]),payload:z.record(z.string(),z.unknown()).optional()})).mutation(({ctx,input})=>createCommunityCallSignal({...input,senderId:ctx.user.id})),
+    callSignals: protectedProcedure.input(z.object({afterId:z.number().int().nonnegative().default(0)})).query(({ctx,input})=>communityCallSignals(ctx.user.id,input.afterId)),
   }),
 });
 

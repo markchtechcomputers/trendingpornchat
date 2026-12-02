@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
 import { useTheme } from "@/contexts/ThemeContext";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -235,6 +235,7 @@ export default function Home() {
       <div className="brand-lockup"><span className="brand-sigil"><Radio size={19} /></span><div><b>TRENDING</b><small>CHANNELS</small></div></div>
       <div className="rail-label">YOUR BROADCASTS</div>
       <button className="rail-channel active"><Icon src={channel?.avatarUrl} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>Broadcasts + group chat</small></span><span className="rail-live" /></button>
+      <a href="/community" className="community-rail-link"><Users size={15} /> Community chat <span>New</span></a>
       <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>Admin-controlled group chat and broadcasts.</p></div></div>
       <div className="rail-bottom"><div className="age-pill"><span className="signal-dot" /> 18+ CHANNEL</div><span>Members react, admins publish.</span></div>
     </aside>
