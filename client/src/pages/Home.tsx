@@ -61,6 +61,7 @@ export default function Home() {
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [editingMedia, setEditingMedia] = useState<BroadcastMedia[]>([]);
   const feedScrollRef = useRef<HTMLDivElement>(null);
+  const shouldStickToBottomRef = useRef(true);
   const [description, setDescription] = useState("");
   const [bio, setBio] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -115,11 +116,19 @@ export default function Home() {
   }, [modal]);
 
   const channel = settingsQuery.data;
-  const feed = [...(feedQuery.data ?? [])].reverse();
-  useEffect(() => {
-    if (!feedScrollRef.current || feed.length === 0) return;
+  const feed = [...(feedQuery.data ?? [])].sort((a, b) => {
+    const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    return timeDifference || a.id - b.id;
+  });
+  const handleFeedScroll = () => {
     const node = feedScrollRef.current;
-    node.scrollTop = node.scrollHeight;
+    if (!node) return;
+    shouldStickToBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 100;
+  };
+  useEffect(() => {
+    const node = feedScrollRef.current;
+    if (!node || feed.length === 0 || !shouldStickToBottomRef.current) return;
+    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [feed.length, feedQuery.dataUpdatedAt]);
 
   const openShare = () => setModal("share");
@@ -204,7 +213,7 @@ export default function Home() {
         <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
-      <div className="feed-scroll" ref={feedScrollRef}>
+      <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
         <div className="feed-day-label"><span /> LATEST BROADCASTS <span /></div>
         {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can react, but only admins can publish.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
           <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { const parsed = parseBroadcastContent(post.content); setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div></div>
