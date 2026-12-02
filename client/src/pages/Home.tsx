@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Radio, Send, Settings2, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Radio, Send, Settings2, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -15,6 +15,24 @@ const REASONS = [
   ["other", "Other concern"],
 ] as const;
 type AdminTab = "post" | "settings" | "reports";
+type SelectedMedia = { id: string; file: File; label: string };
+type BroadcastMedia = { url: string; label: string; type: "image" | "video"; fileName: string };
+const MEDIA_POST_PREFIX = "TP_MEDIA_V1:";
+function parseBroadcastContent(content: string): { text: string; media: BroadcastMedia[] } {
+  if (!content.startsWith(MEDIA_POST_PREFIX)) return { text: content, media: [] };
+  try {
+    const parsed = JSON.parse(content.slice(MEDIA_POST_PREFIX.length)) as { text?: string; media?: BroadcastMedia[] };
+    return { text: parsed.text || "", media: Array.isArray(parsed.media) ? parsed.media : [] };
+  } catch { return { text: content, media: [] }; }
+}
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
 
 function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; className?: string }) {
   return <img src={src || "/channel-avatar.png"} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
@@ -39,6 +57,7 @@ export default function Home() {
   const [reportReason, setReportReason] = useState<(typeof REASONS)[number][0]>("other");
   const [reportDetails, setReportDetails] = useState("");
   const [postText, setPostText] = useState("");
+  const [selectedMedia, setSelectedMedia] = useState<SelectedMedia[]>([]);
   const [description, setDescription] = useState("");
   const [bio, setBio] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -69,7 +88,8 @@ export default function Home() {
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
-  const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
+  const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); setSelectedMedia([]); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
+  const uploadMedia = trpc.channel.uploadMedia.useMutation();
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
   const saveSettings = trpc.channel.saveSettings.useMutation({ onSuccess: async () => { toast.success("Channel profile updated"); await utils.channel.settings.invalidate(); } });
   const uploadAvatar = trpc.channel.uploadAvatar.useMutation({ onSuccess: async () => { toast.success("Channel picture updated"); setAvatarPreview(null); await utils.channel.settings.invalidate(); } });
@@ -98,6 +118,44 @@ export default function Home() {
     try { await navigator.clipboard.writeText(shareUrl || window.location.origin); toast.success("Channel link copied"); }
     catch { toast.error("Copy is unavailable here. Select the link to copy it."); }
   };
+  const addMediaFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const accepted: SelectedMedia[] = [];
+    for (const file of Array.from(files)) {
+      if (!file.type.startsWith("image/") && !["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+        toast.error(`${file.name}: use an image, MP4, WebM or MOV video`);
+        continue;
+      }
+      if (file.size > 18 * 1024 * 1024) {
+        toast.error(`${file.name}: maximum file size is 18 MB`);
+        continue;
+      }
+      if (selectedMedia.length + accepted.length >= 12) {
+        toast.error("A broadcast can contain up to 12 media files");
+        break;
+      }
+      accepted.push({ id: `${Date.now()}-${accepted.length}-${file.name}`, file, label: file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ") });
+    }
+    if (accepted.length) setSelectedMedia(current => [...current, ...accepted].slice(0, 12));
+  };
+  const publishBroadcast = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!postText.trim() && selectedMedia.length === 0) return;
+    try {
+      const uploaded: BroadcastMedia[] = [];
+      for (const item of selectedMedia) {
+        const dataUrl = await readFileAsDataUrl(item.file);
+        const result = await uploadMedia.mutateAsync({ dataUrl, label: item.label.trim() || item.file.name });
+        uploaded.push(result);
+      }
+      const content = uploaded.length
+        ? MEDIA_POST_PREFIX + JSON.stringify({ text: postText.trim(), media: uploaded })
+        : postText.trim();
+      publish.mutate({ content });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Media upload failed. Please try again.");
+    }
+  };
   const handleAvatar = (file?: File) => {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) { toast.error("Choose an image under 2 MB"); return; }
@@ -115,8 +173,8 @@ export default function Home() {
   if (auth.loading) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
   if (!signedIn) return <main className="signin-screen"><section className="signin-card">
-    <h1>Your feed,<br /><em>without the noise.</em></h1>
-    <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
+    <div className="signin-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
+    <p>One channel for the latest updates, photos and videos. Sign in with Google to follow along and react.</p>
     <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
   </section></main>;
 
@@ -138,7 +196,15 @@ export default function Home() {
         <div className="feed-day-label"><span /> LATEST BROADCASTS <span /></div>
         {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can react, but only admins can publish.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
           <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu"><button className="icon-button small" aria-label="Post options" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button>{isAdmin && <button className="icon-button small remove-post" title="Remove from channel" onClick={() => { if (confirm("Remove this post from the channel feed?")) hidePost.mutate({ postId: post.id }); }}><X size={16} /></button>}</div></div>
-            <p className="post-content">{post.content}</p>
+            {parseBroadcastContent(post.content).text && <p className="post-content">{parseBroadcastContent(post.content).text}</p>}
+            {parseBroadcastContent(post.content).media.length > 0 && <div className="post-media-collection">
+              <div className="media-collection-heading"><span><ImagePlus size={14} /> MEDIA COLLECTION</span><small>{parseBroadcastContent(post.content).media.length} items</small></div>
+              <div className="post-media-grid">{parseBroadcastContent(post.content).media.map((item, mediaIndex) => <div className="post-media-item" key={item.url}>
+                {item.type === "video" ? <video src={item.url} controls preload="metadata" playsInline /> : <a className="post-image-link" href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} loading="lazy" /></a>}
+                <div className="post-media-caption"><span>{item.type === "video" ? <FileVideo size={12} /> : <ImagePlus size={12} />}{item.label || `Media ${mediaIndex + 1}`}</span>
+                  <div><a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.label}`} title="Open"><Link2 size={13} /></a><a href={item.url} download={item.fileName} aria-label={`Download ${item.label}`} title="Download"><Download size={13} /></a></div></div>
+              </div>)}</div>
+            </div>}
             <div className="post-footer"><div className="reaction-row">{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] })}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => react.mutate({ postId: post.id, emoji })}>{emoji}</button>)}<button className="add-reaction report-action" aria-label="Report post" title="Report this post" onClick={() => { setReportId(post.id); setModal("report"); }}><Flag size={14} /></button></div></div><span className="post-reach"><MessageCircle size={13} /> Broadcast</span></div>
           </div></article>)}</div>}
         <div className="feed-bottom-note"><span className="signal-dot" /> You’re all caught up</div>
@@ -165,7 +231,10 @@ export default function Home() {
 
     {modal === "admin" && isAdmin && <Modal title="Channel management" subtitle="You’re in control of what the channel publishes." onClose={() => setModal(null)} wide>
       <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button></div>
-      {adminTab === "post" && <form className="admin-form" onSubmit={event => { event.preventDefault(); publish.mutate({ content: postText }); }}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">New broadcast</label><textarea id="post-composer" maxLength={3000} rows={7} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Write an update for the channel…" /><div className="composer-bottom"><span>{postText.length}/3000 · Only admins can publish</span><Button className="modal-primary" disabled={!postText.trim() || publish.isPending}><Send size={15} /> {publish.isPending ? "Publishing…" : "Publish broadcast"}</Button></div></form>}
+      {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">Broadcast caption</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
+        <div className="media-picker-panel"><div className="media-picker-top"><div><strong>Photos & videos</strong><p>Add up to 12 items to one broadcast. Each item gets its own open and download links.</p></div><label className="media-select-button"><ImagePlus size={15} /> Add media<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={event => { addMediaFiles(event.target.files); event.currentTarget.value = ""; }} /></label></div>
+          {selectedMedia.length > 0 && <div className="selected-media-list">{selectedMedia.map(item => <div className="selected-media-row" key={item.id}><span className="selected-media-icon">{item.file.type.startsWith("video/") ? <FileVideo size={17} /> : <ImagePlus size={17} />}</span><div className="selected-media-info"><input aria-label="Media label" value={item.label} maxLength={80} onChange={event => setSelectedMedia(current => current.map(media => media.id === item.id ? { ...media, label: event.target.value } : media))} /><small>{item.file.name} · {(item.file.size / (1024 * 1024)).toFixed(1)} MB</small></div><button type="button" className="icon-button small" aria-label={`Remove ${item.file.name}`} onClick={() => setSelectedMedia(current => current.filter(media => media.id !== item.id))}><X size={15} /></button></div>)}</div>}
+        </div><div className="composer-bottom"><span>{postText.length}/3000 · {selectedMedia.length}/12 media items · 18 MB max each</span><Button className="modal-primary" disabled={(!postText.trim() && selectedMedia.length === 0) || publish.isPending || uploadMedia.isPending}><Send size={15} /> {uploadMedia.isPending ? "Uploading media…" : publish.isPending ? "Publishing…" : "Publish broadcast"}</Button></div></form>}
       {adminTab === "settings" && <form className="admin-form settings-form" onSubmit={event => { event.preventDefault(); saveSettings.mutate({ description, bio }); }}><div className="avatar-editor"><div className="avatar-editor-image"><Icon src={avatarPreview || channel?.avatarUrl} /></div><div><strong>Channel picture</strong><p>Square PNG, JPG or WebP · up to 2 MB</p><label className="upload-button"><ImagePlus size={15} /> {uploadAvatar.isPending ? "Uploading…" : "Upload picture"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAvatar(event.target.files?.[0])} disabled={uploadAvatar.isPending} /></label></div></div>
         <label className="field-label" htmlFor="channel-bio">Bio <span>{bio.length}/240</span></label><input id="channel-bio" maxLength={240} value={bio} onChange={event => setBio(event.target.value)} placeholder="A short line about your channel" />
         <label className="field-label" htmlFor="channel-description">Description <span>{description.length}/800</span></label><textarea id="channel-description" maxLength={800} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell members what to expect from this channel" />
