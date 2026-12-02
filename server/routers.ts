@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createPostReport, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
+import { createChannelPost, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getPostReports, hideChannelPost, resolvePostReport, togglePostReaction, updateChannelAvatar, updateChannelSettings } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -15,6 +15,12 @@ export const appRouter = router({
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
+    }),
+    deleteMyAccount: protectedProcedure.mutation(async ({ ctx }) => {
+      await deleteMemberAccount(ctx.user.openId, ctx.user.id);
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;

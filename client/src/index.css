@@ -162,3 +162,38 @@ body { min-width: 320px; overflow-x: hidden; }
 /* Broadcast timeline: oldest at top, newest at bottom; keep the feed independently scrollable. */
 .feed-column{height:100dvh;min-height:0;overflow:hidden}.feed-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-behavior:smooth}.feed-scroll::-webkit-scrollbar{width:9px}.feed-scroll::-webkit-scrollbar-track{background:#f6f8f7;border-radius:9px}.feed-scroll::-webkit-scrollbar-thumb{background:#cbd8d1;border:2px solid #f6f8f7;border-radius:9px}.feed-scroll{scrollbar-width:thin;scrollbar-color:#cbd8d1 #f6f8f7}.post-menu{align-items:center}.admin-post-action{display:grid!important;opacity:.82}.admin-post-action:hover{opacity:1;background:#f1f6f3}.edit-post{color:#357e69}.delete-post{color:#bd514b}.composer-actions{display:flex;align-items:center;gap:8px}.existing-media-note{display:flex;flex-direction:column;gap:4px;margin-top:12px;padding:10px 11px;border-radius:9px;background:#f1f7f4;color:#45675b;font-size:9px}.existing-media-note span{color:#81928a}.remove-post{display:grid;color:#bd6055}
 @media(max-width:740px){.feed-column{height:100dvh;min-height:0;overflow:hidden}.feed-scroll{height:auto;min-height:0;overflow-y:auto;flex:1 1 auto;padding-bottom:22px}.feed-footer{flex:none}}
+
+
+/* User-selectable dark appearance */
+html.dark { color-scheme: dark; --background:#0c1415; --foreground:#e5efeb; --card:#152122; --card-foreground:#e5efeb; --popover:#152122; --popover-foreground:#e5efeb; --primary:#42d3b1; --primary-foreground:#09211c; --secondary:#202d2d; --secondary-foreground:#dce8e3; --muted:#202d2d; --muted-foreground:#9aaba4; --accent:#1b3933; --accent-foreground:#7be0c4; --destructive:#d75e58; --destructive-foreground:#fff; --border:#2b3a38; --input:#344541; --ring:#42d3b1; }
+html.dark body { background:#0c1415; color:#e5efeb; }
+html.dark .app-shell, html.dark .feed-column { background:#111c1d; color:#e5efeb; }
+html.dark .channel-rail, html.dark .detail-rail { background:#101a1b; border-color:#293735; }
+html.dark .brand-lockup b, html.dark .rail-channel-copy strong, html.dark .detail-rail>h2 { color:#e5efeb; }
+html.dark .rail-channel { background:#1b3933; color:#e5efeb; }
+html.dark .rail-note, html.dark .detail-safety { background:#192625; color:#a8b8b1; }
+html.dark .feed-header { background:#111c1d; border-color:#293735; }
+html.dark .feed-header, html.dark .feed-intro, html.dark .feed-footer { border-color:#293735; }
+html.dark .channel-title-row h1, html.dark .intro-copy h2, html.dark .post-meta>strong { color:#e5efeb; }
+html.dark .intro-copy p, html.dark .post-content, html.dark .feed-footer { color:#a8b8b1; }
+html.dark .feed-scroll::-webkit-scrollbar-track { background:#152120; }
+html.dark .feed-scroll::-webkit-scrollbar-thumb { background:#40534d; border-color:#152120; }
+html.dark .feed-scroll { scrollbar-color:#40534d #152120; }
+html.dark .post-card { border-color:#293735; }
+html.dark .post-media-collection, html.dark .post-media-item, html.dark .selected-media-row, html.dark .media-picker-panel { background:#172424; border-color:#2b3c39; }
+html.dark .post-media-caption>span, html.dark .media-picker-top strong, html.dark .selected-media-info input { color:#dce8e3; }
+html.dark .post-media-caption a, html.dark .selected-media-icon { background:#213a34; color:#7be0c4; }
+html.dark .outline-button, html.dark .icon-button, html.dark .theme-toggle { background:#1b2928; border-color:#344541; color:#dce8e3; }
+html.dark .admin-button { background:#24473e; color:#a4ead5; }
+html.dark .modal-card { background:#142020; border-color:#30413d; color:#e5efeb; }
+html.dark .modal-heading h2, html.dark .field-label, html.dark .report-card>strong { color:#e5efeb; }
+html.dark .report-form select, html.dark .report-form textarea, html.dark .admin-form textarea, html.dark .admin-form input:not([type=file]), html.dark .share-link-box { background:#0f191a; border-color:#344541; color:#e5efeb; }
+html.dark .admin-tabs { background:#0f191a; }
+html.dark .admin-tabs button.current { background:#263b36; color:#8be1c7; }
+html.dark .report-card, html.dark .existing-media-note { background:#182625; border-color:#30413d; color:#c1d2ca; }
+html.dark .share-link-box strong, html.dark .share-link-box span { color:#dce8e3; }
+html.dark .qr-frame { background:#fff; }
+html.dark .feed-day-label { color:#9aaba4; }
+html.dark .delete-account-button { color:#f18b83; }
+.theme-toggle { color:#63766e; }
+.delete-account-button { color:#bd514b; }

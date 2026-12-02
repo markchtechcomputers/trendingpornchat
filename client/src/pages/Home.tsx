@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, MoreHorizontal, Pencil, Radio, Send, Settings2, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -49,6 +50,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
 
 export default function Home() {
   const auth = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const signedIn = Boolean(auth.user);
   const isAdmin = auth.user?.role === "admin";
   const [modal, setModal] = useState<"share" | "admin" | "report" | null>(null);
@@ -92,6 +94,13 @@ export default function Home() {
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
+  const deleteAccount = trpc.auth.deleteMyAccount.useMutation({
+    onSuccess: async () => {
+      await auth.logout();
+      toast.success("Your account has been permanently deleted.");
+    },
+    onError: error => toast.error(error.message || "Your account could not be deleted. Please try again."),
+  });
   const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); setSelectedMedia([]); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
   const uploadMedia = trpc.channel.uploadMedia.useMutation();
   const hidePost = trpc.channel.hidePost.useMutation({ onSuccess: async () => { toast.success("Post removed from the channel"); await utils.channel.feed.invalidate(); } });
@@ -210,7 +219,7 @@ export default function Home() {
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
+        <div className="header-actions"><button className="outline-button" onClick={openShare}><Link2 size={16} /><span>Share</span></button>{isAdmin && <button className="admin-button" onClick={() => openAdmin()}><Settings2 size={16} /><span>Manage</span></button>}<button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button><div className="account-menu"><span className="account-initial">{(auth.user?.name || auth.user?.email || "M").slice(0, 1).toUpperCase()}</span><button className="icon-button delete-account-button" aria-label="Delete account" title="Delete account" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm("Permanently delete your Trending Now chat account? This cannot be undone. Your sign-in will stop working and your reactions and reports will be erased. Published channel broadcasts will remain.")) deleteAccount.mutate(); }}><Trash2 size={16} /></button><button className="icon-button" aria-label="Log out" onClick={() => void auth.logout()}><LogOut size={17} /></button></div></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>

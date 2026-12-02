@@ -106,6 +106,30 @@ export async function getUserByOpenId(openId: string): Promise<User | undefined>
   return rows[0] ? toUser(rows[0]) : undefined;
 }
 
+export async function deleteMemberAccount(openId: string, userId: number) {
+  const key = getAdminKey();
+  if (!key) throw new Error("Account deletion is not configured. Set SUPABASE_SERVICE_ROLE_KEY privately in Render.");
+  const authResponse = await fetch(
+    `${ENV.supabaseUrl.replace(/\\/$/, "")}/auth/v1/admin/users/${encodeURIComponent(openId)}`,
+    { method: "DELETE", headers: { apikey: key, Authorization: `Bearer ${key}` } },
+  );
+  if (!authResponse.ok) {
+    const detail = await authResponse.text();
+    console.error(`[Supabase Auth] account deletion failed (${authResponse.status}): ${detail.slice(0, 400)}`);
+    throw new Error("Supabase could not delete this account. Check the server service-role configuration.");
+  }
+  // Clean up member-specific activity. Published channel broadcasts are intentionally retained.
+  for (const [table, query] of [
+    ["tp_chat_post_reactions", `user_id=eq.${userId}`],
+    ["tp_chat_post_reports", `reporter_id=eq.${userId}`],
+    ["tp_chat_users", `id=eq.${userId}&open_id=eq.${encodeURIComponent(openId)}`],
+  ] as const) {
+    try { await request(table, { method: "DELETE", query }); }
+    catch (error) { console.error(`[Account deletion] cleanup failed for ${table}:`, error); }
+  }
+  return { success: true } as const;
+}
+
 
 export async function getChannelMemberCount(): Promise<number> {
   const key = getAdminKey();
