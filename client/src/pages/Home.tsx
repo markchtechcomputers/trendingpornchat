@@ -64,7 +64,7 @@ export default function Home() {
   const turnstileTokenRef = useRef("");
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
-  const turnstileController = useRef<{ reset: () => void; remove: () => void } | null>(null);
+  const turnstileController = useRef<{ getResponse: () => string; reset: () => void; remove: () => void } | null>(null);
 
   useEffect(() => {
     const showAuthError = (event: Event) => {
@@ -177,7 +177,7 @@ export default function Home() {
       event.preventDefault(); setAuthBusy(true);
       try {
         if (authMode === "signin") { await auth.signInWithPassword(authEmail.trim(), authPassword); toast.success("Signed in successfully"); }
-        else { const active = await auth.signUp(authEmail.trim(), authPassword, turnstileTokenRef.current || turnstileToken); toast.success(active ? "Account created" : "Check your email to confirm your account"); turnstileTokenRef.current = ""; turnstileController.current?.reset(); }
+        else { const captchaToken = turnstileController.current?.getResponse() || turnstileTokenRef.current || turnstileToken; if (!captchaToken) throw new Error("Please complete the Cloudflare security check first."); const active = await auth.signUp(authEmail.trim(), authPassword, captchaToken); toast.success(active ? "Account created" : "Check your email to confirm your account"); turnstileTokenRef.current = ""; turnstileController.current?.reset(); }
       } catch (error) { toast.error(error instanceof Error ? error.message : "Authentication failed"); if (authMode === "signup") { turnstileTokenRef.current = ""; turnstileController.current?.reset(); } }
       finally { setAuthBusy(false); }
     }}>
