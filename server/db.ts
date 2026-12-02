@@ -457,5 +457,5 @@ export async function createCommunityCallSignal(input:{callId:string;senderId:nu
  await request("tp_chat_call_signals",{method:"POST",body:{call_id:input.callId,sender_id:input.senderId,recipient_id:input.recipientId,signal_type:input.signalType,payload:input.payload||{}},prefer:"return=minimal"});return{success:true};
 }
 export async function communityCallSignals(userId:number,afterId:number){
- return request<SignalRow[]>("tp_chat_call_signals",{query:`select=id,call_id,sender_id,recipient_id,signal_type,payload,created_at&recipient_id=eq.${userId}&id=gt.${afterId}&order=id.asc&limit=100`});
+ const recent=new Date(Date.now()-10*60*1000).toISOString();\n return request<SignalRow[]>("tp_chat_call_signals",{query:`select=id,call_id,sender_id,recipient_id,signal_type,payload,created_at&recipient_id=eq.${userId}&id=gt.${afterId}&created_at=gte.${encodeURIComponent(recent)}&order=id.asc&limit=100`});
 }

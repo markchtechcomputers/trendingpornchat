@@ -425,3 +425,6 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 
 .cm-mobile-menu{display:none;border:0;background:transparent;color:#557767}
 @media(max-width:650px){.cm-mobile-menu{display:grid;place-items:center}.cm-side.mobile-open{display:flex;position:fixed;z-index:80;inset:0 auto 0 0;width:min(320px,88vw);box-shadow:12px 0 40px #0003}.cm-side.mobile-open:after{content:"";position:fixed;inset:0 0 0 min(320px,88vw);background:#0a1b1288;pointer-events:none}}
+
+.cm-mobile-close{display:none;margin-left:auto;border:0;background:transparent;color:#70877a}
+@media(max-width:650px){.cm-mobile-close{display:grid;place-items:center}.cm-side.mobile-open:after{content:none}}
