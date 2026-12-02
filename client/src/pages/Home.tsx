@@ -66,6 +66,7 @@ export default function Home() {
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1 });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1 });
+  const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
   const utils = trpc.useUtils();
   const publish = trpc.channel.publish.useMutation({ onSuccess: async () => { setPostText(""); toast.success("Broadcast published"); await utils.channel.feed.invalidate(); } });
