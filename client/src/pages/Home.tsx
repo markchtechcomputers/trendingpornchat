@@ -122,7 +122,7 @@ export default function Home() {
     if (!files?.length) return;
     const accepted: SelectedMedia[] = [];
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/") && !["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+      if (!["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
         toast.error(`${file.name}: use an image, MP4, WebM or MOV video`);
         continue;
       }
@@ -134,7 +134,7 @@ export default function Home() {
         toast.error("A broadcast can contain up to 12 media files");
         break;
       }
-      accepted.push({ id: `${Date.now()}-${accepted.length}-${file.name}`, file, label: file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ") });
+      accepted.push({ id: `${Date.now()}-${accepted.length}-${file.name}`, file, label: file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") });
     }
     if (accepted.length) setSelectedMedia(current => [...current, ...accepted].slice(0, 12));
   };
@@ -174,7 +174,7 @@ export default function Home() {
 
   if (!signedIn) return <main className="signin-screen"><section className="signin-card">
     <div className="signin-kicker"><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
-    <p>One channel for the latest updates, photos and videos. Sign in with Google to follow along and react.</p>
+    <p>Sign in to follow the single broadcast channel. Members can react; publishing is reserved for admins.</p>
     <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
   </section></main>;
 
