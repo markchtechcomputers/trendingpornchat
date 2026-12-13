@@ -276,6 +276,25 @@ html.dark .info-button:hover {
 
 
 /* Clean WhatsApp-inspired member chat: no heavy panel or message cards. */
+/* One chronological stream for admin broadcasts and member chat messages. */
+.activity-timeline { display:flex; flex-direction:column; gap:0; min-width:0; }
+.unified-chat-section { margin-top:0; padding-top:0; border-top:0; }
+.timeline-broadcast { width:100%; }
+.timeline-member-message { width:100%; min-width:0; }
+.timeline-member-message .group-message-bubble { flex:0 1 auto; }
+.timeline-media { width:100%; }
+.timeline-broadcast .post-main { min-width:0; }
+.timeline-broadcast .post-media-collection { max-width:100%; }
+.timeline-broadcast .post-media-grid { width:100%; }
+.timeline-broadcast .post-media-item { min-width:0; }
+.timeline-broadcast .post-media-item img,
+.timeline-broadcast .post-media-item video { max-width:100%; height:auto; max-height:560px; object-fit:contain; }
+@media(max-width:740px) {
+  .timeline-broadcast { grid-template-columns:32px minmax(0,1fr); gap:9px; }
+  .timeline-broadcast .post-media-grid { grid-template-columns:1fr; }
+  .timeline-broadcast .post-media-item img,
+  .timeline-broadcast .post-media-item video { max-height:65vh; }
+}
 .group-chat-section {
   margin: 22px 0 10px;
   padding: 18px 0 8px;
