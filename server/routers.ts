@@ -61,11 +61,16 @@ export const appRouter = router({
         if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
         return result;
       }),
-    deleteGroupMessage: adminProcedure.input(z.object({ messageId: z.number().int().positive() }))
-      .mutation(async ({ input }) => {
-        const result = await hideGroupChatMessage(input.messageId);
-        if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This message is no longer available." });
-        return result;
+    deleteGroupMessage: protectedProcedure.input(z.object({ messageId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          const result = await hideGroupChatMessage(input.messageId, ctx.user.id, ctx.user.role === "admin");
+          if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This message is no longer available." });
+          return result;
+        } catch (error) {
+          if (error instanceof TRPCError) throw error;
+          throw new TRPCError({ code: "FORBIDDEN", message: error instanceof Error ? error.message : "Message could not be deleted." });
+        }
       }),
     memberCount: protectedProcedure.query(() => getChannelMemberCount()),
     react: protectedProcedure.input(z.object({ postId: z.number().int().positive(), emoji: z.enum(allowedEmojis) }))
