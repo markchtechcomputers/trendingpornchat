@@ -277,7 +277,7 @@ class SDKServer {
             const name = typeof nameValue === "string" && nameValue.trim()
               ? nameValue.trim()
               : (identity.email?.split("@")[0] || "Trending Now Member");
-            const pictureValue = metadata.picture ?? metadata.avatar_url ?? googleIdentity.picture ?? googleIdentity.avatar_url;
+            const pictureValue = googleIdentity.picture ?? googleIdentity.avatar_url ?? metadata.picture ?? metadata.avatar_url;
             let avatarUrl: string | null = null;
             if (typeof pictureValue === "string") {
               try {
