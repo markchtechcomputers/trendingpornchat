@@ -158,7 +158,7 @@ export default function Home() {
   };
   useEffect(() => {
     const node = feedScrollRef.current;
-    if (!node || feed.length === 0 || !shouldStickToBottomRef.current) return;
+    if (!node || (feed.length === 0 && groupMessages.length === 0) || !shouldStickToBottomRef.current) return;
     node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [feed.length, feedQuery.dataUpdatedAt, groupMessagesQuery.dataUpdatedAt]);
 
