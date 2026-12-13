@@ -471,3 +471,29 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .cm-image-lightbox>img{max-width:min(100%,1100px);max-height:88vh;object-fit:contain;border-radius:10px}
 .dark .cm-attach{background:#22352d;border-color:#30463b;color:#70d5b4}
 @media(max-width:680px){.cm-attachment-thumb{width:60px;height:60px}.cm-message-images{max-width:min(78vw,320px)}}
+
+
+/* Message permissions and WhatsApp-style swipe replies */
+.cm-msg{position:relative;touch-action:pan-y}
+.cm-msg-body{min-width:0;max-width:100%}
+.cm-msg-tools{display:flex;align-items:center;gap:4px;align-self:center;opacity:0;transition:opacity .15s}
+.cm-msg:hover .cm-msg-tools,.cm-msg:focus-within .cm-msg-tools{opacity:1}
+.cm-msg-tools button{display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--cm-line);border-radius:50%;background:#fff;color:#6d8177;cursor:pointer}
+.cm-msg-tools button:hover{background:#eaf8f2;color:#168c70}
+.cm-msg-tools button:disabled{opacity:.45;cursor:wait}
+.cm-reply-quote{display:flex;flex-direction:column;gap:3px;width:100%;margin:3px 0 7px;padding:7px 9px;border:0;border-left:3px solid #1fb995;border-radius:4px;background:#eff8f4;text-align:left;cursor:pointer}
+.cm-reply-quote b{color:#168c70;font-size:9px}
+.cm-reply-quote span{overflow:hidden;color:#66766e;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.cm-reply-compose{display:flex;flex:0 0 100%;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-left:3px solid #1fb995;border-radius:8px;background:#eff8f4}
+.cm-reply-compose>div{display:flex;min-width:0;flex-direction:column;gap:3px}
+.cm-reply-compose b{color:#168c70;font-size:10px}
+.cm-reply-compose span{overflow:hidden;color:#66766e;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.cm-reply-compose>button{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#6b7d74}
+.cm-msg:target .cm-msg-body{outline:2px solid #1fb995;outline-offset:3px}
+.dark .cm-msg>div{background:#1d2b26;border-color:#34463e}
+.dark .cm-msg.mine>div{background:#1d382f;border-color:#315746}
+.dark .cm-msg p{color:#d5e3dc}
+.dark .cm-reply-quote,.dark .cm-reply-compose{background:#1a332b}
+.dark .cm-reply-quote span,.dark .cm-reply-compose span{color:#b4c8bf}
+.dark .cm-msg-tools button{background:#1d2b26;border-color:#34463e;color:#c1d2c9}
+@media(max-width:680px){.cm-msg-tools{opacity:1}.cm-msg-tools button{width:27px;height:27px}.cm-msg{max-width:94%}}
