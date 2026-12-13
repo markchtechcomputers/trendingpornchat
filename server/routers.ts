@@ -9,7 +9,8 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals } from "./db";
 import { z } from "zod";
 
-const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);\nconst COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
+const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
+const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 function isChannelOwner(email?: string | null) {
   const ownerEmail = ENV.initialAdminEmail.trim().toLowerCase();
