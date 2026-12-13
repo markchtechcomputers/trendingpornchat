@@ -39,9 +39,11 @@ function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; c
   return <img src={src || "/channel-avatar.png"} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
 }
 
-function MemberAvatar({ name, src, className = "" }: { name?: string | null; src?: string | null; className?: string }) {
+function MemberAvatar({ name, src, className = "", version }: { name?: string | null; src?: string | null; className?: string; version?: string | number | Date | null }) {
   const initials = (name || "Member").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "M";
-  return <span className={`member-avatar ${className}`} aria-label={name || "Member"}><span aria-hidden="true">{initials}</span>{src && <img src={src} alt="" loading="eager" decoding="async" onError={event => event.currentTarget.remove()} />}</span>;
+  let imageSrc = src || undefined;
+  if (imageSrc && version) { try { const url = new URL(imageSrc); url.searchParams.set("profile_v", String(version instanceof Date ? version.getTime() : version)); imageSrc = url.toString(); } catch { /* Keep non-URL avatar sources unchanged. */ } }
+  return <span className={`member-avatar ${className}`} aria-label={name || "Member"}><span aria-hidden="true">{initials}</span>{imageSrc && <img src={imageSrc} alt="" loading="eager" decoding="async" onError={event => event.currentTarget.remove()} />}</span>;
 }
 
 function Modal({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -252,7 +254,7 @@ export default function Home() {
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
+        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
@@ -311,7 +313,7 @@ export default function Home() {
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
-      <div className="detail-user"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
+      <div className="detail-user"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
     </aside>
 
     {modal === "settings" && <Modal title="Settings" subtitle="Manage your profile, appearance and channel preferences." onClose={() => setModal(null)} wide>
