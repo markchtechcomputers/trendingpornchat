@@ -23,8 +23,11 @@ const trpcClient = trpc.createClient({
     }),
   ],
 });
+
 if ("serviceWorker" in navigator) {
   let refreshing = false;
+
+  // Reload once the new worker has activated and taken control.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (refreshing) return;
     refreshing = true;
@@ -32,20 +35,41 @@ if ("serviceWorker" in navigator) {
   });
 
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
-      .then(registration => {
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((registration) => {
         const checkForUpdates = () => {
-          if (document.visibilityState === "visible") {
-            void registration.update().catch(error => {
+          if (document.visibilityState === "visible" && navigator.onLine) {
+            void registration.update().catch((error) => {
               console.warn("PWA update check failed:", error);
             });
           }
         };
+
+        // Apply an update that was already waiting when this page opened.
+        if (registration.waiting) {
+          registration.waiting.postMessage({ type: "SKIP_WAITING" });
+        }
+
+        // Activate newly downloaded workers immediately; controllerchange reloads safely.
+        registration.addEventListener("updatefound", () => {
+          const installing = registration.installing;
+          installing?.addEventListener("statechange", () => {
+            if (installing.state === "installed" && navigator.serviceWorker.controller) {
+              installing.postMessage({ type: "SKIP_WAITING" });
+            }
+          });
+        });
+
         checkForUpdates();
         window.addEventListener("focus", checkForUpdates);
+        window.addEventListener("online", checkForUpdates);
         document.addEventListener("visibilitychange", checkForUpdates);
+
+        // Also check periodically while the installed app remains open.
+        window.setInterval(checkForUpdates, 60 * 60 * 1000);
       })
-      .catch(error => {
+      .catch((error) => {
         console.warn("PWA service worker registration failed:", error);
       });
   });
@@ -53,6 +77,8 @@ if ("serviceWorker" in navigator) {
 
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
-    <QueryClientProvider client={queryClient}><App /></QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
   </trpc.Provider>
 );
