@@ -6,7 +6,7 @@ type UseAuthOptions = { redirectOnUnauthenticated?: boolean; redirectPath?: stri
 
 export function useAuth(_options?: UseAuthOptions) {
   const utils = trpc.useUtils();
-  const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true });
+  const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true, refetchOnReconnect: true, refetchInterval: 120_000, refetchIntervalInBackground: false });
   const logoutMutation = trpc.auth.logout.useMutation();
   useEffect(() => {
     let refreshing = false;
