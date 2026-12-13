@@ -533,6 +533,7 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .cm-messages{flex-direction:column;justify-content:flex-start;overscroll-behavior:contain;scroll-behavior:smooth}
 .cm-msg{flex-shrink:0}
 .cm-msg-body{width:fit-content;max-width:min(100%,560px)}
+.cm-msg-body>p{width:fit-content;max-width:100%;}
 .cm-message-images{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:min(100%,480px);max-width:min(100%,480px);margin:8px 0}
 .cm-message-image{display:block;width:100%;max-width:100%;height:auto;min-height:0;background:#17231e}
 .cm-message-image img{display:block;width:100%;height:auto;max-height:560px;aspect-ratio:auto;object-fit:contain;background:#17231e}
