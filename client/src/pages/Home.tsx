@@ -320,7 +320,7 @@ export default function Home() {
       <div className="settings-page">
         <section className="settings-section">
           <div className="settings-section-heading"><div><strong>Public profile</strong><p>This name and photo are shown beside your messages to other members.</p></div><span className="settings-section-icon"><BadgeCheck size={17} /></span></div>
-          <div className="settings-profile-preview"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} /><div><strong>{auth.user?.name || "Member"}</strong><span>{auth.user?.avatarUrl ? "Google profile photo synced" : "Initials avatar · no provider photo available"}</span></div></div>
+          <div className="settings-profile-preview"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><div><strong>{auth.user?.name || "Member"}</strong><span>{auth.user?.avatarUrl ? "Google profile photo synced" : "Initials avatar · no provider photo available"}</span></div></div>
           <form className="settings-profile-form" onSubmit={event => { event.preventDefault(); saveProfile.mutate({ name: profileName.trim() }); }}>
             <label className="field-label" htmlFor="member-display-name">Display name</label>
             <input id="member-display-name" value={profileName} onChange={event => setProfileName(event.target.value)} maxLength={60} minLength={2} required placeholder="Your name" />
