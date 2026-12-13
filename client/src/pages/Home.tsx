@@ -68,6 +68,9 @@ export default function Home() {
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia[]>([]);
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [editingMedia, setEditingMedia] = useState<BroadcastMedia[]>([]);
+  const [reactionMenuFor, setReactionMenuFor] = useState<number | null>(null);
+  const reactionPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reactionPressStart = useRef<{x:number;y:number} | null>(null);
   const feedScrollRef = useRef<HTMLDivElement>(null);
   const shouldStickToBottomRef = useRef(true);
   const [description, setDescription] = useState("");
@@ -267,7 +270,7 @@ export default function Home() {
               timeline.map(event => event.kind === "broadcast" ? (() => {
                 const post = event.item;
                 const parsed = parseBroadcastContent(post.content);
-                return <article className="post-card timeline-broadcast" key={`broadcast-${post.id}`}>
+                return <article className="post-card timeline-broadcast" key={`broadcast-${post.id}`} onContextMenu={event => event.preventDefault()} onPointerDown={event => { if (event.button !== 0) return; reactionPressStart.current = { x: event.clientX, y: event.clientY }; if (reactionPressTimer.current) clearTimeout(reactionPressTimer.current); reactionPressTimer.current = setTimeout(() => setReactionMenuFor(post.id), 650); }} onPointerMove={event => { const start = reactionPressStart.current; if (start && (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) && reactionPressTimer.current) { clearTimeout(reactionPressTimer.current); reactionPressTimer.current = null; } }} onPointerUp={() => { if (reactionPressTimer.current) clearTimeout(reactionPressTimer.current); reactionPressTimer.current = null; }} onPointerLeave={() => { if (reactionPressTimer.current) clearTimeout(reactionPressTimer.current); reactionPressTimer.current = null; }}>
                   <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div>
                   <div className="post-main">
                     <div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
@@ -281,7 +284,7 @@ export default function Home() {
                         <div className="post-media-caption"><span>{item.type === "video" ? <FileVideo size={12} /> : <ImagePlus size={12} />}{item.label || `Media ${mediaIndex + 1}`}</span><div><a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.label}`} title="Open"><Link2 size={13} /></a><a href={item.url} download={item.fileName} aria-label={`Download ${item.label}`} title="Download"><Download size={13} /></a></div></div>
                       </div>)}</div>
                     </div>}
-                    <div className="post-footer"><div className="reaction-row">{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] })}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => react.mutate({ postId: post.id, emoji })}>{emoji}</button>)}<button className="add-reaction report-action" aria-label="Report post" title="Report this post" onClick={() => { setReportId(post.id); setModal("report"); }}><Flag size={14} /></button></div></div><span className="post-reach"><MessageCircle size={13} /> Admin update</span></div>
+                    <div className="post-footer"><div className="reaction-row">{reactionMenuFor === post.id && <>{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => { react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] }); setReactionMenuFor(null); }}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => { react.mutate({ postId: post.id, emoji }); setReactionMenuFor(null); }}>{emoji}</button>)}</div></>}</div><span className="post-reach"><MessageCircle size={13} /> {reactionMenuFor === post.id ? "Choose a reaction" : "Long-press to react"}</span></div>
                   </div>
                 </article>;
               })() : (() => {
