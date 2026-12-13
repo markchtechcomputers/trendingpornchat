@@ -438,6 +438,24 @@ export async function communityChannelMessages(channelId:number,userId:number){
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
  return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
+export async function deleteCommunityMessage(kind:"direct"|"channel",messageId:number,userId:number,isAdmin:boolean){
+ if(kind==="direct"){
+  const rows=await request<DirectRow[]>("tp_chat_direct_messages",{query:`select=id,friendship_id,sender_id,content,created_at&id=eq.${messageId}&limit=1`});
+  const message=rows[0];if(!message)throw new Error("Message is no longer available.");
+  if(!isAdmin&&message.sender_id!==userId)throw new Error("You can delete only messages you sent.");
+  if(!isAdmin&&!await friendshipFor(message.friendship_id,userId))throw new Error("This private chat is no longer available.");
+  const deleted=await request<DirectRow[]>("tp_chat_direct_messages",{method:"DELETE",query:`id=eq.${messageId}${isAdmin?"":`&sender_id=eq.${userId}`}`,prefer:"return=representation"});
+  if(!deleted.length)throw new Error("Message could not be deleted.");
+  return{success:true};
+ }
+ const rows=await request<ChannelMessageRow[]>("tp_chat_channel_messages",{query:`select=id,channel_id,sender_id,content,created_at&id=eq.${messageId}&limit=1`});
+ const message=rows[0];if(!message)throw new Error("Message is no longer available.");
+ if(!isAdmin&&message.sender_id!==userId)throw new Error("You can delete only messages you sent.");
+ if(!isAdmin)await assertChannelMember(message.channel_id,userId);
+ const deleted=await request<ChannelMessageRow[]>("tp_chat_channel_messages",{method:"DELETE",query:`id=eq.${messageId}${isAdmin?"":`&sender_id=eq.${userId}`}`,prefer:"return=representation"});
+ if(!deleted.length)throw new Error("Message could not be deleted.");
+ return{success:true};
+}
 export async function sendCommunityChannelMessage(channelId:number,userId:number,content:string){
  await assertChannelMember(channelId,userId);const c=await request<ChannelRow[]>("tp_chat_channels",{query:`select=id,is_archived&id=eq.${channelId}&limit=1`});if(!c[0]||c[0].is_archived)throw new Error("Channel unavailable.");
  await request("tp_chat_channel_messages",{method:"POST",body:{channel_id:channelId,sender_id:userId,content:content.trim()},prefer:"return=minimal"});return{success:true};
