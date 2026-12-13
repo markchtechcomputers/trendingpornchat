@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals } from "./db";
 import { z } from "zod";
 
-const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
+const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);\nconst COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 function isChannelOwner(email?: string | null) {
   const ownerEmail = ENV.initialAdminEmail.trim().toLowerCase();
@@ -77,7 +77,7 @@ export const appRouter = router({
         if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
         return result;
       }),
-    uploadMedia: adminProcedure.input(z.object({ dataUrl: z.string().max(24_000_000), label: z.string().trim().min(1).max(100) }))
+    uploadMedia: adminProcedure.input(z.object({ dataUrl: z.string().max(26_000_000), label: z.string().trim().min(1).max(100) }))
       .mutation(async ({ input }) => {
         const match = /^data:(image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
         if (!match) throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported media format." });
@@ -129,12 +129,12 @@ export const appRouter = router({
     sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
     respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
     messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
-    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
+    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{if(input.content.startsWith(COMMUNITY_MEDIA_PREFIX)&&ctx.user.role!=="admin")throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community chats."});try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
     channels: protectedProcedure.query(({ctx})=>communityChannels(ctx.user.id)),
     joinChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>joinCommunityChannel(input.channelId,ctx.user.id)),
     leaveChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>leaveCommunityChannel(input.channelId,ctx.user.id)),
     channelMessages: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).query(({ctx,input})=>communityChannelMessages(input.channelId,ctx.user.id)),
-    sendChannelMessage: protectedProcedure.input(z.object({channelId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(({ctx,input})=>sendCommunityChannelMessage(input.channelId,ctx.user.id,input.content)),
+    sendChannelMessage: protectedProcedure.input(z.object({channelId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(({ctx,input})=>{if(input.content.startsWith(COMMUNITY_MEDIA_PREFIX)&&ctx.user.role!=="admin")throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community channels."});return sendCommunityChannelMessage(input.channelId,ctx.user.id,input.content);}),
     createChannel: adminProcedure.input(z.object({name:z.string().trim().min(2).max(50),description:z.string().trim().max(240).default("")})).mutation(({ctx,input})=>{const slug=input.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);return createCommunityChannel(input.name,slug,input.description,ctx.user.id);}),
     updateChannel: adminProcedure.input(z.object({channelId:z.number().int().positive(),name:z.string().trim().min(2).max(50),description:z.string().trim().max(240)})).mutation(({input})=>editCommunityChannel(input.channelId,input.name,input.description)),
     deleteChannel: adminProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({input})=>removeCommunityChannel(input.channelId)),
