@@ -557,3 +557,10 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
   .feed-header .profile-settings-button { width:auto; }
   .feed-header .profile-settings-button .member-avatar { width:27px; height:27px; flex-basis:27px; }
 }
+
+
+/* Show the complete original text in reply previews and reply composer. */
+.cm-reply-quote { max-height:none !important; min-height:0; overflow:visible !important; }
+.cm-reply-quote span { display:block; max-height:none !important; height:auto !important; overflow:visible !important; white-space:pre-wrap !important; overflow-wrap:anywhere; word-break:break-word; }
+.cm-reply-compose { min-height:0; max-height:none; overflow:visible; }
+.cm-reply-compose span { display:block; max-height:none !important; height:auto !important; overflow:visible !important; white-space:pre-wrap !important; overflow-wrap:anywhere; word-break:break-word; }
