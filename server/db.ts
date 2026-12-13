@@ -83,7 +83,12 @@ export async function upsertUser(user: InsertUser & { avatarUrl?: string | null 
   const values: Record<string, unknown> = {
     open_id: user.openId,
     name: user.name ?? existing?.name ?? null,
-    ...(user.avatarUrl ? { avatar_url: user.avatarUrl } : existing?.avatarUrl ? { avatar_url: existing.avatarUrl } : {}),
+    ...(user.avatarUrl
+      ? {
+          avatar_url: user.avatarUrl,
+          ...(user.avatarUrl !== existing?.avatarUrl ? { updated_at: new Date().toISOString() } : {}),
+        }
+      : existing?.avatarUrl ? { avatar_url: existing.avatarUrl } : {}),
     email: user.email ?? existing?.email ?? null,
     login_method: user.loginMethod ?? existing?.loginMethod ?? null,
     last_signed_in: (user.lastSignedIn ?? new Date()).toISOString(),
