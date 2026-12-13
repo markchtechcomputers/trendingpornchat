@@ -271,7 +271,7 @@ export default function Home() {
               <MemberAvatar name={message.authorName} src={message.authorAvatarUrl} className="group-message-avatar" />
               <div className="group-message-bubble">
                 <div className="group-message-top"><strong>{message.authorName}</strong>
-                  {isAdmin && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
+                  {(isAdmin || message.authorId === auth.user?.id) && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
                 </div>
                 <p>{message.content}</p>
                 <time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
