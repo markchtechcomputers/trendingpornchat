@@ -41,7 +41,7 @@ function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; c
 
 function MemberAvatar({ name, src, className = "" }: { name?: string | null; src?: string | null; className?: string }) {
   const initials = (name || "Member").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "M";
-  return <span className={`member-avatar ${className}`} aria-label={name || "Member"}><span>{initials}</span>{src && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => event.currentTarget.remove()} />}</span>;
+  return <span className={`member-avatar ${className}`} aria-label={name || "Member"}><span aria-hidden="true">{initials}</span>{src && <img src={src} alt="" loading="eager" decoding="async" onError={event => event.currentTarget.remove()} />}</span>;
 }
 
 function Modal({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
