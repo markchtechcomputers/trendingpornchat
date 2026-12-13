@@ -151,6 +151,13 @@ export default function Home() {
     const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     return timeDifference || a.id - b.id;
   });
+  const timeline = [
+    ...feed.map(post => ({ kind: "broadcast" as const, createdAt: post.createdAt, id: post.id, item: post })),
+    ...groupMessages.map(message => ({ kind: "message" as const, createdAt: message.createdAt, id: message.id, item: message })),
+  ].sort((a, b) => {
+    const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    return timeDifference || (a.kind === b.kind ? a.id - b.id : a.kind === "broadcast" ? -1 : 1);
+  });
   const handleFeedScroll = () => {
     const node = feedScrollRef.current;
     if (!node) return;
@@ -246,37 +253,49 @@ export default function Home() {
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
-        <div className="feed-day-label"><span /> LATEST BROADCASTS <span /></div>
-        {feedQuery.isLoading ? <div className="empty-feed"><div className="loading-spinner" /><p>Loading the latest from Trending Now…</p></div> : feedQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The channel couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => void feedQuery.refetch()}>Retry</Button></div> : feed.length === 0 ? <div className="empty-feed"><div className="empty-bubble"><Radio size={24} /></div><span className="eyebrow">YOU’RE IN THE RIGHT PLACE</span><h3>The next signal starts here.</h3><p>New posts from channel admins will appear in this feed. Members can chat while the group is open. Only admins publish broadcasts.</p>{isAdmin && <Button className="empty-admin-button" onClick={() => openAdmin("post")}><Send size={15} /> Publish the first broadcast</Button>}</div> : <div className="post-list">{feed.map((post, index) => <article className="post-card" key={post.id} style={{ animationDelay: `${Math.min(index * 45, 180)}ms` }}>
-          <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div><div className="post-main"><div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time><div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { const parsed = parseBroadcastContent(post.content); setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div></div>
-            {parseBroadcastContent(post.content).text && <p className="post-content">{parseBroadcastContent(post.content).text}</p>}
-            {parseBroadcastContent(post.content).media.length > 0 && <div className="post-media-collection">
-              <div className="media-collection-heading"><span><Icon src={channel?.avatarUrl} className="inline-channel-icon" /><ImagePlus size={14} /> MEDIA COLLECTION</span><small>{parseBroadcastContent(post.content).media.length} items</small></div>
-              <div className="post-media-grid">{parseBroadcastContent(post.content).media.map((item, mediaIndex) => <div className="post-media-item" key={item.url}>
-                {item.type === "video" ? <video src={item.url} controls preload="metadata" playsInline /> : <a className="post-image-link" href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} loading="lazy" /></a>}
-                <div className="post-media-caption"><span>{item.type === "video" ? <FileVideo size={12} /> : <ImagePlus size={12} />}{item.label || `Media ${mediaIndex + 1}`}</span>
-                  <div><a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.label}`} title="Open"><Link2 size={13} /></a><a href={item.url} download={item.fileName} aria-label={`Download ${item.label}`} title="Download"><Download size={13} /></a></div></div>
-              </div>)}</div>
-            </div>}
-            <div className="post-footer"><div className="reaction-row">{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] })}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => react.mutate({ postId: post.id, emoji })}>{emoji}</button>)}<button className="add-reaction report-action" aria-label="Report post" title="Report this post" onClick={() => { setReportId(post.id); setModal("report"); }}><Flag size={14} /></button></div></div><span className="post-reach"><Icon src={channel?.avatarUrl} className="broadcast-channel-icon" /><MessageCircle size={13} /> Broadcast</span></div>
-          </div></article>)}</div>}
-        <section className="group-chat-section">
+        <div className="feed-day-label"><span /> LIVE CONVERSATION <span /></div>
+        <section className="group-chat-section unified-chat-section">
           <div className="group-chat-heading">
-            <div className="group-chat-title"><Icon src={channel?.avatarUrl} className="group-chat-icon" /><div><h3>Group chat</h3><span className="group-chat-subtitle">Messages from the community</span></div></div>
+            <div className="group-chat-title"><Icon src={channel?.avatarUrl} className="group-chat-icon" /><div><h3>Group chat</h3><span className="group-chat-subtitle">Broadcasts and messages in one timeline</span></div></div>
             <span className={groupChatOpen ? "group-state is-open" : "group-state"}><i />{groupChatOpen ? "Open" : "Closed"}</span>
           </div>
           {!groupChatOpen && <p className="group-closed-note">Chat is paused by an admin. Previous messages are still available.</p>}
-          <div className="group-message-list">
-            {groupMessagesQuery.isLoading ? <p className="group-empty">Loading messages…</p> : groupMessages.length === 0 ? <p className="group-empty">No messages yet. Start the conversation.</p> : groupMessages.map(message => <article className="group-message" key={message.id}>
-              <MemberAvatar name={message.authorName} src={message.authorAvatarUrl} className="group-message-avatar" />
-              <div className="group-message-bubble">
-                <div className="group-message-top"><strong>{message.authorName}</strong>
-                  {(isAdmin || message.authorId === auth.user?.id) && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
-                </div>
-                <p>{message.content}</p>
-                <time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
-              </div>
-            </article>)}
+          <div className="activity-timeline">
+            {(feedQuery.isLoading || groupMessagesQuery.isLoading) && timeline.length === 0 ? <p className="group-empty">Loading conversation…</p> :
+              feedQuery.isError && groupMessagesQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The conversation couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => { void feedQuery.refetch(); void groupMessagesQuery.refetch(); }}>Retry</Button></div> :
+              timeline.length === 0 ? <p className="group-empty">No activity yet. Start the conversation.</p> :
+              timeline.map(event => event.kind === "broadcast" ? (() => {
+                const post = event.item;
+                const parsed = parseBroadcastContent(post.content);
+                return <article className="post-card timeline-broadcast" key={`broadcast-${post.id}`}>
+                  <div className="post-avatar"><Icon src={channel?.avatarUrl} /></div>
+                  <div className="post-main">
+                    <div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
+                      <div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div>
+                    </div>
+                    {parsed.text && <p className="post-content">{parsed.text}</p>}
+                    {parsed.media.length > 0 && <div className="post-media-collection timeline-media">
+                      <div className="media-collection-heading"><span><ImagePlus size={14} /> PHOTOS & VIDEOS</span><small>{parsed.media.length} items</small></div>
+                      <div className="post-media-grid">{parsed.media.map((item, mediaIndex) => <div className="post-media-item" key={item.url}>
+                        {item.type === "video" ? <video src={item.url} controls preload="metadata" playsInline /> : <a className="post-image-link" href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} loading="lazy" /></a>}
+                        <div className="post-media-caption"><span>{item.type === "video" ? <FileVideo size={12} /> : <ImagePlus size={12} />}{item.label || `Media ${mediaIndex + 1}`}</span><div><a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.label}`} title="Open"><Link2 size={13} /></a><a href={item.url} download={item.fileName} aria-label={`Download ${item.label}`} title="Download"><Download size={13} /></a></div></div>
+                      </div>)}</div>
+                    </div>}
+                    <div className="post-footer"><div className="reaction-row">{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] })}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => react.mutate({ postId: post.id, emoji })}>{emoji}</button>)}<button className="add-reaction report-action" aria-label="Report post" title="Report this post" onClick={() => { setReportId(post.id); setModal("report"); }}><Flag size={14} /></button></div></div><span className="post-reach"><MessageCircle size={13} /> Admin update</span></div>
+                  </div>
+                </article>;
+              })() : (() => {
+                const message = event.item;
+                return <article className="group-message timeline-member-message" key={`message-${message.id}`}>
+                  <MemberAvatar name={message.authorName} src={message.authorAvatarUrl} className="group-message-avatar" />
+                  <div className="group-message-bubble">
+                    <div className="group-message-top"><strong>{message.authorName}</strong>
+                      {(isAdmin || message.authorId === auth.user?.id) && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
+                    </div>
+                    <p>{message.content}</p><time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+                  </div>
+                </article>;
+              })())}
           </div>
         </section>
         <div className="feed-bottom-note"><span className="signal-dot" /> You’re all caught up</div>
