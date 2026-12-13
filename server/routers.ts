@@ -12,6 +12,7 @@ import { z } from "zod";
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
 const COMMUNITY_MESSAGE_PREFIX = "TP_CHAT_MSG_V2:";
+function isCommunityImageMessage(content:string){if(content.startsWith(COMMUNITY_MEDIA_PREFIX))return true;if(!content.startsWith(COMMUNITY_MESSAGE_PREFIX))return false;try{return Array.isArray(JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images)&&JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images.length>0;}catch{return false;}}
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 function isChannelOwner(email?: string | null) {
   const ownerEmail = ENV.initialAdminEmail.trim().toLowerCase();
@@ -131,7 +132,7 @@ export const appRouter = router({
     sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
     respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
     messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
-    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{if((input.content.startsWith(COMMUNITY_MEDIA_PREFIX)||input.content.startsWith(COMMUNITY_MESSAGE_PREFIX))&&ctx.user.role!=="admin"&&input.content.includes("\\\"images\\\""))throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community chats."});try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
+    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{if(isCommunityImageMessage(input.content)&&ctx.user.role!=="admin")throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community chats."});try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
     channels: protectedProcedure.query(({ctx})=>communityChannels(ctx.user.id)),
     joinChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>joinCommunityChannel(input.channelId,ctx.user.id)),
     leaveChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>leaveCommunityChannel(input.channelId,ctx.user.id)),
