@@ -277,13 +277,28 @@ class SDKServer {
             const name = typeof nameValue === "string" && nameValue.trim()
               ? nameValue.trim()
               : (identity.email?.split("@")[0] || "Trending Now Member");
-            const pictureValue = googleIdentity.picture ?? googleIdentity.avatar_url ?? metadata.picture ?? metadata.avatar_url;
+
+            // Supabase may expose the same Google photo under different keys
+            // depending on when the account was linked or refreshed.
+            const pictureCandidates = [
+              googleIdentity.picture,
+              googleIdentity.avatar_url,
+              googleIdentity.avatar,
+              metadata.picture,
+              metadata.avatar_url,
+              metadata.avatar,
+            ];
             let avatarUrl: string | null = null;
-            if (typeof pictureValue === "string") {
+            for (const candidate of pictureCandidates) {
+              if (typeof candidate !== "string" || !candidate.trim()) continue;
               try {
-                const picture = new URL(pictureValue);
-                if (picture.protocol === "https:" && (picture.hostname === "googleusercontent.com" || picture.hostname.endsWith(".googleusercontent.com"))) avatarUrl = picture.toString();
-              } catch { /* Ignore malformed provider profile images. */ }
+                const picture = new URL(candidate.trim());
+                // Profile images are loaded by the browser, so require HTTPS.
+                if (picture.protocol === "https:") {
+                  avatarUrl = picture.toString();
+                  break;
+                }
+              } catch { /* Try the next provider photo field. */ }
             }
             const provider = identity.app_metadata?.provider;
             const openId = `supabase_${identity.id}`;
