@@ -444,6 +444,18 @@ export async function communityChannelMessages(channelId:number,userId:number){
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
  return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
+export async function toggleCommunityMessageReaction(kind:"direct"|"channel",messageId:number,userId:number,emoji:string){
+ const table=kind==="direct"?"tp_chat_direct_messages":"tp_chat_channel_messages";
+ const rows=kind==="direct"?await request<DirectRow[]>(table,{query:"select=id,friendship_id,sender_id,content,created_at&id=eq."+messageId+"&limit=1"}):await request<ChannelMessageRow[]>(table,{query:"select=id,channel_id,sender_id,content,created_at&id=eq."+messageId+"&limit=1"});
+ const message=rows[0] as (DirectRow|ChannelMessageRow|undefined);if(!message)throw new Error("Message is no longer available.");
+ if(kind==="direct"){if(!await friendshipFor((message as DirectRow).friendship_id,userId))throw new Error("This private chat is no longer available.");}else await assertChannelMember((message as ChannelMessageRow).channel_id,userId);
+ const prefix="TP_CHAT_MSG_V2:";let payload:any={caption:message.content,images:[]};
+ if(message.content.startsWith(prefix)){try{payload={...payload,...JSON.parse(message.content.slice(prefix.length))};}catch{}}
+ const reactions:Array<{emoji:string;userIds:number[]}>=Array.isArray(payload.reactions)?payload.reactions:[];const existing=reactions.find(r=>r.emoji===emoji);
+ if(existing&&existing.userIds.includes(userId)){existing.userIds=existing.userIds.filter(id=>id!==userId);if(!existing.userIds.length)reactions.splice(reactions.indexOf(existing),1);}else if(existing)existing.userIds.push(userId);else reactions.push({emoji,userIds:[userId]});
+ payload.reactions=reactions;const updated=await request<any[]>(table,{method:"PATCH",query:"id=eq."+messageId,body:{content:prefix+JSON.stringify(payload)},prefer:"return=representation"});
+ if(!updated.length)throw new Error("Reaction could not be saved.");return{success:true};
+}
 export async function deleteCommunityMessage(kind:"direct"|"channel",messageId:number,userId:number,isAdmin:boolean){
  if(kind==="direct"){
   const rows=await request<DirectRow[]>("tp_chat_direct_messages",{query:`select=id,friendship_id,sender_id,content,created_at&id=eq.${messageId}&limit=1`});
