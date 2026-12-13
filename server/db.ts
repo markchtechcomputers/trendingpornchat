@@ -211,7 +211,7 @@ export async function getGroupChatMessages() {
   const authorIds = [...new Set(messages.map(message => message.author_id))];
   const authors = await request<DbUser[]>("tp_chat_users", { query: `select=id,name,avatar_url&id=${filterIn(authorIds)}` });
   return messages.map(message => ({
-    id: message.id, content: message.content, createdAt: new Date(message.created_at),
+    id: message.id, authorId: message.author_id, content: message.content, createdAt: new Date(message.created_at),
     authorName: authors.find(author => author.id === message.author_id)?.name || "Member",
     authorAvatarUrl: authors.find(author => author.id === message.author_id)?.avatar_url || null,
   }));
@@ -224,9 +224,15 @@ export async function createGroupChatMessage(authorId: number, content: string) 
   });
   return { success: true as const };
 }
-export async function hideGroupChatMessage(messageId: number) {
+export async function hideGroupChatMessage(messageId: number, userId: number, isAdmin: boolean) {
+  const current = await request<DbGroupMessage[]>("tp_chat_group_messages", {
+    query: `select=id,author_id,content,is_hidden,created_at&id=eq.${messageId}&is_hidden=eq.false&limit=1`,
+  });
+  const message = current[0];
+  if (!message) return { success: false };
+  if (!isAdmin && message.author_id !== userId) throw new Error("You can delete only messages you sent.");
   const rows = await request<DbGroupMessage[]>("tp_chat_group_messages", {
-    method: "PATCH", query: `id=eq.${messageId}&is_hidden=eq.false`,
+    method: "PATCH", query: `id=eq.${messageId}&is_hidden=eq.false${isAdmin ? "" : `&author_id=eq.${userId}`}`,
     body: { is_hidden: true }, prefer: "return=representation",
   });
   return { success: rows.length > 0 };
