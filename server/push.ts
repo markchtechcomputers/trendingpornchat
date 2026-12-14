@@ -7,7 +7,7 @@ type PushPayload = { title: string; body: string; url?: string; tag?: string };
 export function isValidPushEndpoint(value: string) {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
     if (url.protocol !== "https:" || url.username || url.password) return false;
 
     // Chrome on Android uses Google's FCM Web Push endpoint. Accept the
