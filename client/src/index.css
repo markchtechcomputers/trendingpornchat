@@ -626,3 +626,13 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
     color: #a5e8c8;
   }
 }
+
+/* Clear, playful actions on the Community welcome screen */
+.cm-welcome>button.cm-welcome-action{position:relative;min-width:174px;justify-content:flex-start;gap:10px;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+.cm-welcome>button.cm-welcome-action span{margin-left:auto;font-size:17px;line-height:1;transition:transform .18s ease}
+.cm-welcome>button.cm-welcome-action:hover{transform:translateY(-2px);border-color:#8bd5b8;background:#eaf8f1;box-shadow:0 7px 18px #168b6417}
+.cm-welcome>button.cm-welcome-action:hover span{transform:translateX(4px)}
+.cm-welcome>button.cm-welcome-action:focus-visible{outline:3px solid #35bd91;outline-offset:3px}
+.cm-welcome>button.cm-welcome-action.secondary{background:#f7fbf8}
+.dark .cm-welcome>button.cm-welcome-action:hover{background:#29483a;border-color:#4e9d7d;box-shadow:0 7px 18px #0003}
+@media(max-width:680px){.cm-welcome>button.cm-welcome-action{width:min(100%,260px);justify-content:flex-start;padding:13px 16px;font-size:12px}}
