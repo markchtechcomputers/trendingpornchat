@@ -280,28 +280,42 @@ export default function Home() {
   // Only show the connection screen while restoring a still-valid saved session.
   if (auth.loading && hasUsableSavedSession) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
-  if (!signedIn) return <main className="signin-screen">
-    <div className="signin-orbit orbit-one" aria-hidden="true" /><div className="signin-orbit orbit-two" aria-hidden="true" />
-    <section className="signin-card signin-card-auth" aria-labelledby="signin-title">
-      <div className="signin-brand"><Icon className="signin-channel-icon" /><div className="signin-brand-copy"><strong>TRENDING NOW</strong><span>THE COMMUNITY CHANNEL</span></div></div>
-      <div className="signin-kicker"><span className="signal-dot" /> YOUR SPACE, YOUR PEOPLE</div>
-      <h1 id="signin-title">{authMode==="signup"?<>Create your<br/><em>account.</em></>:authMode==="forgot"?<>Reset your<br/><em>password.</em></>:authMode==="recovery"?<>Choose a new<br/><em>password.</em></>:<>Your feed.<br/><em>Your community.</em></>}</h1>
-      <p>{authMode==="signup"?"Create an account to follow broadcasts and join the community.":authMode==="forgot"?"Enter your account email and we’ll send you a secure password reset link.":authMode==="recovery"?"Choose a strong new password for your account.":"Sign in to follow broadcasts, share reactions and join the conversation."}</p>
-      {authNotice&&<div className="auth-notice" role="status">{authNotice}</div>}
-      <form className="email-auth-form" onSubmit={submitEmailAuth}>
-        {authMode!=="recovery"&&<label className="auth-field"><span>Email address</span><span className="auth-input-wrap"><Mail size={17}/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>}
-        {authMode!=="forgot"&&<label className="auth-field"><span>{authMode==="recovery"?"New password":"Password"}</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="auth-password-toggle" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword?"Hide password":"Show password"}>{showAuthPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>}
-        {(authMode==="signup"||authMode==="recovery")&&<label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Enter your password again"/></span></label>}
-        {authMode!=="recovery"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
-        <button className="auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
-      </form>
-      {authMode==="login"&&<button className="auth-text-link auth-forgot-link" type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button>}
-      {authMode!=="recovery"&&<div className="auth-mode-switch">{authMode==="signup"?"Already have an account?":"New to Trending Now?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></div>}
-      {authMode!=="recovery"&&<><div className="auth-or"><span/>OR<span/></div><div className="signin-action"><span className="signin-action-label">CONTINUE WITH GOOGLE</span><div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div></div></>}
-      {authMode==="recovery"&&<button className="auth-text-link" type="button" onClick={()=>{setAuthMode("login");setAuthNotice("");}}>Back to sign in</button>}
-      <div className="signin-safety"><ShieldCheck size={14}/> Secure sign-in protected by Google and Supabase</div>
-      <p className="signin-footnote">By continuing, you agree to use the community respectfully and follow its rules.</p>
-    </section></main>;
+  if (!signedIn) return <main className="signin-screen signin-screen-glass">
+    <div className="login-orb orb-tl" aria-hidden="true"/><div className="login-orb orb-tr" aria-hidden="true"/>
+    <div className="login-orb orb-bl" aria-hidden="true"/><div className="login-orb orb-br" aria-hidden="true"/>
+    <section className={"login-wrapper signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
+      <div className="logo-box" aria-label="Trending Now app logo">
+        <svg width="70" height="70" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="flameDark" x1="15" y1="20" x2="70" y2="85" gradientUnits="userSpaceOnUse"><stop stopColor="#1d7fff"/><stop offset=".45" stopColor="#0b42d6"/><stop offset="1" stopColor="#061f82"/></linearGradient>
+            <linearGradient id="flameMid" x1="35" y1="10" x2="75" y2="75" gradientUnits="userSpaceOnUse"><stop stopColor="#7cd4ff"/><stop offset=".45" stopColor="#1c7dff"/><stop offset="1" stopColor="#0938c7"/></linearGradient>
+            <linearGradient id="flameLight" x1="50" y1="8" x2="85" y2="62" gradientUnits="userSpaceOnUse"><stop stopColor="#fff"/><stop offset=".55" stopColor="#d8ebff"/><stop offset="1" stopColor="#6ab5ff"/></linearGradient>
+            <filter id="flameShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#0a2e9c" floodOpacity=".28"/></filter>
+          </defs>
+          <g filter="url(#flameShadow)">
+            <path d="M22 58C22 42 42 36 49 20C50 36 39 46 37 58C35 70 45 78 49 86C32 82 22 72 22 58Z" fill="url(#flameDark)"/>
+            <path d="M34 64C34 46 56 40 59 19C64 35 54 47 52 60C50 73 63 79 67 83C48 83 34 76 34 64Z" fill="url(#flameMid)" opacity=".95"/>
+            <path d="M50 46C54 30 72 28 76 15C82 30 72 45 69 56C66 67 77 72 81 74C63 74 47 60 50 46Z" fill="url(#flameLight)"/>
+          </g>
+        </svg>
+      </div>
+      <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
+      {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
+      {authMode === "login" ? <>
+        <div className="login-google-area"><div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div></div>
+        <div className="login-create-account">New to Trending Now? <button type="button" onClick={() => {setAuthMode("signup");setAuthNotice("");}}>Create account</button></div>
+      </> : <>
+        <form className="email-auth-form" onSubmit={submitEmailAuth}>
+          {authMode !== "recovery" && <label className="auth-field"><span>Email</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="Email"/></span></label>}
+          {authMode !== "forgot" && <label className="auth-field"><span>{authMode === "recovery" ? "New password" : "Password"}</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Password"/><button type="button" className="auth-password-toggle eye-btn" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword ? "Hide password" : "Show password"}>{showAuthPassword ? <EyeOff size={21}/> : <Eye size={21}/>}</button></span></label>}
+          {(authMode === "signup" || authMode === "recovery") && <label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Confirm password"/></span></label>}
+          {authMode !== "recovery" && <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
+          <button className="auth-submit btn-primary" type="submit" disabled={authBusy}><span>{authBusy ? "Please wait…" : authMode === "signup" ? "Create account" : authMode === "forgot" ? "Send reset link" : "Update password"}</span></button>
+        </form>
+        <div className="login-create-account"><button type="button" onClick={() => {setAuthMode("login");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Back to sign in</button></div>
+      </>}
+    </section>
+  </main>;
 
   return <main className="app-shell">
     <aside className="channel-rail">
