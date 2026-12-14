@@ -3,7 +3,7 @@ import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
+import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, getCommunityChannelMemberIds, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction } from "./db";
@@ -176,7 +176,17 @@ export const appRouter = router({
     joinChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>joinCommunityChannel(input.channelId,ctx.user.id)),
     leaveChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>leaveCommunityChannel(input.channelId,ctx.user.id)),
     channelMessages: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).query(({ctx,input})=>communityChannelMessages(input.channelId,ctx.user.id)),
-    sendChannelMessage: protectedProcedure.input(z.object({channelId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(({ctx,input})=>{if((input.content.startsWith(COMMUNITY_MEDIA_PREFIX)||input.content.startsWith(COMMUNITY_MESSAGE_PREFIX))&&ctx.user.role!=="admin"&&input.content.includes("\\\"images\\\""))throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community channels."});return sendCommunityChannelMessage(input.channelId,ctx.user.id,input.content);}),
+    sendChannelMessage: protectedProcedure.input(z.object({channelId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{
+      if((input.content.startsWith(COMMUNITY_MEDIA_PREFIX)||input.content.startsWith(COMMUNITY_MESSAGE_PREFIX))&&ctx.user.role!=="admin"&&input.content.includes("\\\"images\\\""))throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community channels."});
+      const result = await sendCommunityChannelMessage(input.channelId,ctx.user.id,input.content);
+      try {
+        const memberIds = await getCommunityChannelMemberIds(input.channelId);
+        const media = input.content.startsWith(COMMUNITY_MEDIA_PREFIX) || input.content.startsWith(COMMUNITY_MESSAGE_PREFIX);
+        const body = media ? "A new message or clip was shared in a channel." : (ctx.user.name || "Someone") + ": " + input.content.slice(0,100);
+        await sendPushSafely({title:"New update in a channel",body,url:"/community",tag:"community-channel-"+input.channelId},ctx.user.id,memberIds);
+      } catch(error) { console.warn("[Push] Channel notification failed:",error); }
+      return result;
+    }),
     deleteMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await deleteCommunityMessage(input.kind,input.messageId,ctx.user.id,ctx.user.role==="admin");}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Message could not be deleted"});}}),
     reactToMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive(),emoji:z.string().min(1).max(16)})).mutation(async({ctx,input})=>{try{return await toggleCommunityMessageReaction(input.kind,input.messageId,ctx.user.id,input.emoji);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Reaction could not be saved"});}}),
     createChannel: adminProcedure.input(z.object({name:z.string().trim().min(2).max(50),description:z.string().trim().max(240).default("")})).mutation(({ctx,input})=>{const slug=input.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);return createCommunityChannel(input.name,slug,input.description,ctx.user.id);}),
