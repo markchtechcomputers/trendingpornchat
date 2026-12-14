@@ -115,11 +115,28 @@ export default function Home() {
   }, [auth.loading, signedIn, authMode]);
 
   useEffect(() => {
-    if(signedIn||authMode==="recovery"||!turnstileRef.current)return;
-    let active=true;
-    mountTurnstileWidget(turnstileRef.current,t=>{if(active)setAuthCaptchaToken(t);}).then(w=>{if(active)turnstileWidgetRef.current=w;else w.remove();}).catch(e=>{if(active)toast.error(e instanceof Error?e.message:"Security check could not load.");});
-    return()=>{active=false;turnstileWidgetRef.current?.remove();turnstileWidgetRef.current=null;setAuthCaptchaToken("");};
-  },[authMode,signedIn]);
+    // The email login form is rendered only after the user chooses email sign-in.
+    // Watch that state so Turnstile mounts as soon as its container exists.
+    const emailLoginVisible = authMode !== "login" || showEmailLogin;
+    if (signedIn || authMode === "recovery" || !emailLoginVisible || !turnstileRef.current) return;
+    let active = true;
+    const container = turnstileRef.current;
+    setAuthCaptchaToken("");
+    mountTurnstileWidget(container, token => {
+      if (active) setAuthCaptchaToken(token);
+    }).then(widget => {
+      if (active) turnstileWidgetRef.current = widget;
+      else widget.remove();
+    }).catch(error => {
+      if (active) toast.error(error instanceof Error ? error.message : "Security check could not load.");
+    });
+    return () => {
+      active = false;
+      turnstileWidgetRef.current?.remove();
+      turnstileWidgetRef.current = null;
+      setAuthCaptchaToken("");
+    };
+  }, [authMode, signedIn, showEmailLogin]);
   const submitEmailAuth=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setAuthNotice("");setAuthBusy(true);
     try{
