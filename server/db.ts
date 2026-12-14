@@ -144,9 +144,10 @@ export async function savePushSubscription(userId: number, subscription: StoredP
   return { success: true };
 }
 
-export async function getPushSubscriptions() {
+export async function getPushSubscriptions(userIds?: number[]) {
+  if (userIds && userIds.length === 0) return [];
   const rows = await request<Array<{ id: number; push_subscriptions: StoredPushSubscription[] | null }>>("tp_chat_users", {
-    query: "select=id,push_subscriptions&limit=1000",
+    query: "select=id,push_subscriptions&limit=1000" + (userIds ? `&id=${filterIn(userIds)}` : ""),
   });
   return rows.flatMap(row => (Array.isArray(row.push_subscriptions) ? row.push_subscriptions : [])
     .filter(item => item?.endpoint && item?.keys?.p256dh && item?.keys?.auth)
@@ -475,6 +476,24 @@ export async function communityChannels(userId:number){
  const members=await request<Array<{channel_id:number}>>("tp_chat_channel_members",{query:`select=channel_id&user_id=eq.${userId}`});const joined=new Set(members.map(m=>m.channel_id));
  return rows.map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,joined:joined.has(c.id),createdAt:new Date(c.created_at)}));
 }
+export async function getCommunityChannelMemberIds(channelId: number) {
+  const rows = await request<Array<{ user_id: number }>>("tp_chat_channel_members", {
+    query: `select=user_id&channel_id=eq.${channelId}&limit=1000`,
+  });
+  return rows.map(row => row.user_id);
+}
+
+export async function getCommunityDirectMessageRecipient(friendshipId: number, senderId: number) {
+  const rows = await request<FriendRow[]>("tp_chat_friend_requests", {
+    query: `select=id,requester_id,recipient_id,status,created_at&id=eq.${friendshipId}&status=eq.accepted&limit=1`,
+  });
+  const friendship = rows[0];
+  if (!friendship || (friendship.requester_id !== senderId && friendship.recipient_id !== senderId)) {
+    throw new Error("This private chat is no longer available.");
+  }
+  return friendship.requester_id === senderId ? friendship.recipient_id : friendship.requester_id;
+}
+
 export async function joinCommunityChannel(channelId:number,userId:number){
  const c=await request<ChannelRow[]>("tp_chat_channels",{query:`select=id,is_archived&id=eq.${channelId}&limit=1`});if(!c[0]||c[0].is_archived)throw new Error("Channel unavailable.");
  await request("tp_chat_channel_members",{method:"POST",query:"on_conflict=channel_id,user_id",body:{channel_id:channelId,user_id:userId},prefer:"resolution=ignore-duplicates,return=minimal"});return{success:true};
