@@ -652,10 +652,10 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .post-content.shared-link-message>p{white-space:pre-wrap}
 
 
-/* Personal background themes */
+/* Personal background themes — apply to the actual app surfaces, not only the page body. */
 .background-theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:15px}
-.background-theme-option{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:7px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);text-align:left;font-size:11px}
-.background-theme-option.selected{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 18%,transparent)}
+.background-theme-option{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:7px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);text-align:left;font-size:11px;cursor:pointer;touch-action:manipulation}
+.background-theme-option.selected{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 25%,transparent)}
 .background-theme-option>svg{position:absolute;right:9px;top:9px;color:var(--primary)}
 .background-theme-swatch{display:flex;align-items:flex-end;gap:4px;width:100%;height:43px;padding:7px;border-radius:7px;border:1px solid #0000000d}
 .background-theme-swatch i{display:block;width:22%;height:15px;border-radius:4px;background:#ffffffb8}
@@ -663,20 +663,54 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .background-theme-swatch i:nth-child(3){height:11px;background:#ffffff8c}
 .appearance-mode-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:13px;border-top:1px solid var(--border)}
 .appearance-mode-row>span{display:grid;gap:3px}.appearance-mode-row strong{font-size:12px}.appearance-mode-row small{font-size:10px;color:var(--muted-foreground)}
-html[data-background-theme="ocean"] body{background:linear-gradient(135deg,#dceef8 0%,#f4f9fc 55%,#e5f2fa 100%)}
-html[data-background-theme="lavender"] body{background:linear-gradient(135deg,#eee8fb 0%,#faf7ff 55%,#eeeafa 100%)}
-html[data-background-theme="rose"] body{background:linear-gradient(135deg,#f9e5eb 0%,#fff8fa 55%,#f7e8ee 100%)}
-html[data-background-theme="forest"] body{background:linear-gradient(135deg,#e1eee3 0%,#f5faf5 55%,#e5f0e6 100%)}
-html[data-background-theme="sunset"] body{background:linear-gradient(135deg,#faeadb 0%,#fff9f1 55%,#f8e9d8 100%)}
-html[data-background-theme="midnight"] body{background:linear-gradient(135deg,#dfe6f2 0%,#f5f7fc 55%,#e4eaf5 100%)}
-html[data-background-theme="default"] body{background:linear-gradient(135deg,#eaf5f0 0%,#f8fbf9 55%,#eaf4ef 100%)}
-html[data-background-theme="ocean"] .app-shell,html[data-background-theme="ocean"] .feed-column,html[data-background-theme="ocean"] .cm-shell,html[data-background-theme="ocean"] .cm-main{background-color:#f4f9fc}
-html[data-background-theme="lavender"] .app-shell,html[data-background-theme="lavender"] .feed-column,html[data-background-theme="lavender"] .cm-shell,html[data-background-theme="lavender"] .cm-main{background-color:#faf7ff}
-html[data-background-theme="rose"] .app-shell,html[data-background-theme="rose"] .feed-column,html[data-background-theme="rose"] .cm-shell,html[data-background-theme="rose"] .cm-main{background-color:#fff8fa}
-html[data-background-theme="forest"] .app-shell,html[data-background-theme="forest"] .feed-column,html[data-background-theme="forest"] .cm-shell,html[data-background-theme="forest"] .cm-main{background-color:#f5faf5}
-html[data-background-theme="sunset"] .app-shell,html[data-background-theme="sunset"] .feed-column,html[data-background-theme="sunset"] .cm-shell,html[data-background-theme="sunset"] .cm-main{background-color:#fff9f1}
-html[data-background-theme="midnight"] .app-shell,html[data-background-theme="midnight"] .feed-column,html[data-background-theme="midnight"] .cm-shell,html[data-background-theme="midnight"] .cm-main{background-color:#f5f7fc}
-html[data-background-theme="default"] .app-shell,html[data-background-theme="default"] .feed-column,html[data-background-theme="default"] .cm-shell,html[data-background-theme="default"] .cm-main{background-color:#f8fbf9}
-.dark[data-background-theme] body{background:#0c1415}
-.dark[data-background-theme] .app-shell,.dark[data-background-theme] .feed-column,.dark[data-background-theme] .cm-shell,.dark[data-background-theme] .cm-main{background-color:#111c1d}
+
+/* Light theme palettes */
+html[data-background-theme="default"]{--user-page-bg:#eaf5f0;--user-surface:#f8fbf9;--user-surface-alt:#eef6f1}
+html[data-background-theme="ocean"]{--user-page-bg:#dceef8;--user-surface:#f4f9fc;--user-surface-alt:#e8f3fa}
+html[data-background-theme="lavender"]{--user-page-bg:#eee8fb;--user-surface:#faf7ff;--user-surface-alt:#f1edfa}
+html[data-background-theme="rose"]{--user-page-bg:#f9e5eb;--user-surface:#fff8fa;--user-surface-alt:#f8edf1}
+html[data-background-theme="forest"]{--user-page-bg:#e1eee3;--user-surface:#f5faf5;--user-surface-alt:#eaf3eb}
+html[data-background-theme="sunset"]{--user-page-bg:#faeadb;--user-surface:#fff9f1;--user-surface-alt:#f8eee2}
+html[data-background-theme="midnight"]{--user-page-bg:#1b283b;--user-surface:#26364d;--user-surface-alt:#30435c}
+
+/* Paint the full page and the main working areas so theme changes are immediately visible. */
+html[data-background-theme] body{background:var(--user-page-bg)!important;transition:background-color .2s ease,background .2s ease}
+html[data-background-theme] #root{min-height:100vh;background:var(--user-page-bg)}
+html[data-background-theme] .app-shell,
+html[data-background-theme] .feed-column,
+html[data-background-theme] .feed-scroll,
+html[data-background-theme] .cm-shell,
+html[data-background-theme] .cm-main,
+html[data-background-theme] .cm-chat-area,
+html[data-background-theme] .cm-messages{background:var(--user-surface)!important;transition:background-color .2s ease}
+html[data-background-theme] .channel-rail,
+html[data-background-theme] .detail-rail,
+html[data-background-theme] .cm-side,
+html[data-background-theme] .cm-details{background:var(--user-surface-alt)!important}
+html[data-background-theme] .feed-header,
+html[data-background-theme] .feed-footer,
+html[data-background-theme] .cm-top,
+html[data-background-theme] .cm-chat-head,
+html[data-background-theme] .cm-compose{background:var(--user-surface)!important}
+
+/* Dark mode remains dark regardless of the selected accent/background theme. */
+html.dark[data-background-theme] body,
+html.dark[data-background-theme] #root{background:#0c1415!important}
+html.dark[data-background-theme] .app-shell,
+html.dark[data-background-theme] .feed-column,
+html.dark[data-background-theme] .feed-scroll,
+html.dark[data-background-theme] .cm-shell,
+html.dark[data-background-theme] .cm-main,
+html.dark[data-background-theme] .cm-chat-area,
+html.dark[data-background-theme] .cm-messages{background:#111c1d!important}
+html.dark[data-background-theme] .channel-rail,
+html.dark[data-background-theme] .detail-rail,
+html.dark[data-background-theme] .cm-side,
+html.dark[data-background-theme] .cm-details,
+html.dark[data-background-theme] .feed-header,
+html.dark[data-background-theme] .feed-footer,
+html.dark[data-background-theme] .cm-top,
+html.dark[data-background-theme] .cm-chat-head,
+html.dark[data-background-theme] .cm-compose{background:#192923!important}
+
 @media(max-width:520px){.background-theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.background-theme-option{padding:6px}.background-theme-swatch{height:36px}}
