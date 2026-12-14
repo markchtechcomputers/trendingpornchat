@@ -277,6 +277,8 @@ let turnstileScriptReady: Promise<void> | null = null;
 let turnstileConfigReady: Promise<string> | null = null;
 
 async function loadTurnstile() {
+  // Fetch the public site key while the Cloudflare library downloads so the
+  // widget is not waiting on two network requests in sequence.
   if (!turnstileConfigReady) {
     turnstileConfigReady = fetch("/api/auth/captcha/config", { cache: "no-store" })
       .then(async response => {
@@ -289,38 +291,61 @@ async function loadTurnstile() {
         throw error;
       });
   }
-  const siteKey = await turnstileConfigReady;
+
   const w = window as any;
-  if (!w.turnstile) {
+  const loadScript = async () => {
+    if (w.turnstile) return;
     if (!turnstileScriptReady) {
       turnstileScriptReady = new Promise<void>((resolve, reject) => {
         const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
         const script = existing ?? document.createElement("script");
-        const loaded = () => resolve();
-        const failed = () => reject(new Error("The security check could not load. Please try again."));
+        let settled = false;
+        const finish = (error?: Error) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
+          if (error) reject(error);
+          else resolve();
+        };
+        const timeout = window.setTimeout(() => {
+          finish(new Error("Cloudflare security check is taking too long to load. Check your connection and try again."));
+        }, 15000);
+        const checkReady = () => {
+          if (w.turnstile) finish();
+        };
+        script.addEventListener("load", checkReady, { once: true });
+        script.addEventListener("error", () => finish(new Error("The security check could not load. Check your connection and try again.")), { once: true });
         if (!existing) {
           script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
           script.async = true;
           script.defer = true;
           script.dataset.turnstile = "true";
-          script.addEventListener("load", loaded, { once: true });
-          script.addEventListener("error", failed, { once: true });
           document.head.appendChild(script);
-        } else {
-          script.addEventListener("load", loaded, { once: true });
-          script.addEventListener("error", failed, { once: true });
         }
+        // An existing script may already have fired its load event before
+        // this screen mounted. Check the global immediately and briefly poll
+        // for that case instead of waiting forever for an event that has passed.
+        checkReady();
+        const poll = window.setInterval(() => {
+          if (w.turnstile) {
+            window.clearInterval(poll);
+            finish();
+          } else if (settled) {
+            window.clearInterval(poll);
+          }
+        }, 100);
       }).catch(error => {
         turnstileScriptReady = null;
         throw error;
       });
     }
     await turnstileScriptReady;
-  }
-  if (!w.turnstile) throw new Error("The security check could not initialize.");
+  };
+
+  const [siteKey] = await Promise.all([turnstileConfigReady, loadScript()]);
+  if (!w.turnstile) throw new Error("Cloudflare security check loaded without initializing. Please refresh and try again.");
   return { api: w.turnstile, siteKey };
 }
-
 export async function mountTurnstileWidget(container: HTMLElement, onToken: (token: string) => void) {
   const { api, siteKey } = await loadTurnstile();
   container.innerHTML = "";
