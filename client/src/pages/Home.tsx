@@ -128,17 +128,16 @@ export default function Home() {
       setAuthCaptchaToken("");
     };
   }, [authMode, signedIn, showEmailLogin]);
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
-      await signInWithGoogle();
-      toast.success("Welcome back!");
-      window.location.replace("/");
+      // Start Supabase's real Google OAuth redirect in this same tab.
+      // The callback stores the Supabase session before returning to this page.
+      signInWithGoogle();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-    } finally {
       setGoogleBusy(false);
+      toast.error(error instanceof Error ? error.message : "Google sign-in could not start. Please try again.");
     }
   };
 
