@@ -12,6 +12,9 @@ export const ENV = {
   // Server-only database access key. Never expose this value to browser code.
   get supabaseSecretKey() { return process.env.SUPABASE_SECRET_KEY ?? ""; },
   get supabaseServiceRoleKey() { return process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""; },
+  get pushVapidPublicKey() { return process.env.VAPID_PUBLIC_KEY ?? ""; },
+  get pushVapidPrivateKey() { return process.env.VAPID_PRIVATE_KEY ?? ""; },
+  get pushVapidSubject() { return process.env.VAPID_SUBJECT ?? "mailto:admin@trendingporn.top"; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
