@@ -128,13 +128,14 @@ export default function Home() {
       setAuthCaptchaToken("");
     };
   }, [authMode, signedIn, showEmailLogin]);
-  const handleGoogleSignIn = () => {
+  const handleGoogleSignIn = async () => {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
-      // Start Supabase's real Google OAuth redirect in this same tab.
-      // The callback stores the Supabase session before returning to this page.
-      signInWithGoogle();
+      // Start the original Google Identity Services sign-in prompt.
+      // Google returns an ID token; the existing auth layer validates it
+      // and saves the resulting session for the app's Supabase data access.
+      await signInWithGoogle();
     } catch (error) {
       setGoogleBusy(false);
       toast.error(error instanceof Error ? error.message : "Google sign-in could not start. Please try again.");
