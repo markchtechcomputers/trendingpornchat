@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { signInWithGoogle, signInWithPassword, signOut, signUp } from "@/lib/supabaseAuth";
+import { signInWithGoogle, signInWithPassword, signOut, signUp, requestPasswordReset, updatePassword } from "@/lib/supabaseAuth";
 import { useCallback, useEffect } from "react";
 
 type UseAuthOptions = { redirectOnUnauthenticated?: boolean; redirectPath?: string };
@@ -45,6 +45,8 @@ export function useAuth(_options?: UseAuthOptions) {
     refresh: () => meQuery.refetch(),
     logout,
     signInWithGoogle,
+    requestPasswordReset,
+    updatePassword,
     signInWithPassword: async (email: string, password: string) => {
       await signInWithPassword(email, password);
       await utils.auth.me.invalidate();
