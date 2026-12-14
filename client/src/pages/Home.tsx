@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import QRCode from "qrcode";
 import { toast } from "sonner";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
 import { isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
@@ -119,7 +119,7 @@ export default function Home() {
     mountTurnstileWidget(turnstileRef.current,t=>{if(active)setAuthCaptchaToken(t);}).then(w=>{if(active)turnstileWidgetRef.current=w;else w.remove();}).catch(e=>{if(active)toast.error(e instanceof Error?e.message:"Security check could not load.");});
     return()=>{active=false;turnstileWidgetRef.current?.remove();turnstileWidgetRef.current=null;setAuthCaptchaToken("");};
   },[authMode,signedIn]);
-  const submitEmailAuth=async(event:React.FormEvent<HTMLFormElement>)=>{
+  const submitEmailAuth=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setAuthNotice("");setAuthBusy(true);
     try{
       if(authMode!=="recovery"&&!authEmail.trim())throw new Error("Enter your email address.");
@@ -287,7 +287,7 @@ export default function Home() {
         {authMode!=="forgot"&&<label className="auth-field"><span>{authMode==="recovery"?"New password":"Password"}</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="auth-password-toggle" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword?"Hide password":"Show password"}>{showAuthPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>}
         {(authMode==="signup"||authMode==="recovery")&&<label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Enter your password again"/></span></label>}
         {authMode==="signup"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
-        <button className="auth-submit" type="submit" disabled={authBusy||(authMode==="signup"&&!authCaptchaToken&&!turnstileWidgetRef.current)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
+        <button className="auth-submit" type="submit" disabled={authBusy||(authMode==="signup"&&!authCaptchaToken)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
       </form>
       {authMode==="login"&&<button className="auth-text-link auth-forgot-link" type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button>}
       {authMode!=="recovery"&&<div className="auth-mode-switch">{authMode==="signup"?"Already have an account?":"New to Trending Now?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></div>}
