@@ -6,10 +6,12 @@ const DEFAULT_DESCRIPTION = "A curated broadcast from Trending Now. Follow along
 const DEFAULT_BIO = "One channel. The pulse of now.";
 const DEFAULT_AVATAR = "/channel-avatar.png";
 
+export type StoredPushSubscription = { endpoint: string; expirationTime?: number | null; keys: { p256dh: string; auth: string } };
 type DbUser = {
   id: number; open_id: string; name: string | null; avatar_url: string | null; email: string | null;
   login_method: string | null; role: "user" | "admin";
   created_at: string; updated_at: string; last_signed_in: string;
+  push_subscriptions?: StoredPushSubscription[] | null;
 };
 type DbSettings = {
   id: number; channel_key: string; description: string; bio: string; avatar_url: string;
@@ -125,6 +127,44 @@ export async function getUserByOpenId(openId: string): Promise<User | undefined>
     query: `select=*&open_id=eq.${encodeURIComponent(openId)}&limit=1`,
   });
   return rows[0] ? toUser(rows[0]) : undefined;
+}
+
+export async function savePushSubscription(userId: number, subscription: StoredPushSubscription) {
+  const rows = await request<Array<{ id: number; push_subscriptions: StoredPushSubscription[] | null }>>("tp_chat_users", {
+    query: `select=id,push_subscriptions&id=eq.${userId}&limit=1`,
+  });
+  if (!rows[0]) throw new Error("Your account could not be found.");
+  const current = Array.isArray(rows[0].push_subscriptions) ? rows[0].push_subscriptions : [];
+  const next = [...current.filter(item => item.endpoint !== subscription.endpoint), subscription].slice(-5);
+  await request("tp_chat_users", {
+    method: "PATCH", query: `id=eq.${userId}`,
+    body: { push_subscriptions: next, updated_at: new Date().toISOString() },
+    prefer: "return=minimal",
+  });
+  return { success: true };
+}
+
+export async function getPushSubscriptions() {
+  const rows = await request<Array<{ id: number; push_subscriptions: StoredPushSubscription[] | null }>>("tp_chat_users", {
+    query: "select=id,push_subscriptions&limit=1000",
+  });
+  return rows.flatMap(row => (Array.isArray(row.push_subscriptions) ? row.push_subscriptions : [])
+    .filter(item => item?.endpoint && item?.keys?.p256dh && item?.keys?.auth)
+    .map(subscription => ({ userId: row.id, subscription })));
+}
+
+export async function deletePushSubscription(userId: number, endpoint: string) {
+  const rows = await request<Array<{ id: number; push_subscriptions: StoredPushSubscription[] | null }>>("tp_chat_users", {
+    query: `select=id,push_subscriptions&id=eq.${userId}&limit=1`,
+  });
+  if (!rows[0]) return { success: true };
+  const current = Array.isArray(rows[0].push_subscriptions) ? rows[0].push_subscriptions : [];
+  await request("tp_chat_users", {
+    method: "PATCH", query: `id=eq.${userId}`,
+    body: { push_subscriptions: current.filter(item => item.endpoint !== endpoint), updated_at: new Date().toISOString() },
+    prefer: "return=minimal",
+  });
+  return { success: true };
 }
 
 export async function updateMemberProfile(userId: number, name: string) {
