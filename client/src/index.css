@@ -564,3 +564,34 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 .cm-reply-quote span { display:block; max-height:none !important; height:auto !important; overflow:visible !important; white-space:pre-wrap !important; overflow-wrap:anywhere; word-break:break-word; }
 .cm-reply-compose { min-height:0; max-height:none; overflow:visible; }
 .cm-reply-compose span { display:block; max-height:none !important; height:auto !important; overflow:visible !important; white-space:pre-wrap !important; overflow-wrap:anywhere; word-break:break-word; }
+
+
+/* Shared route links keep Broadcast and Community reachable on desktop and phones. */
+.app-section-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #dedee3);
+  border-radius: 10px;
+  color: inherit;
+  background: var(--card, #fff);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+.app-section-link:hover {
+  background: var(--accent, #f3f4f6);
+  border-color: var(--ring, #a1a1aa);
+}
+@media (max-width: 720px) {
+  .app-section-link {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
