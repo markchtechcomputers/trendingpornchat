@@ -308,6 +308,7 @@ export default function Home() {
         <img className="signin-brand-logo" src="/channel-avatar.png" alt="Trending Now" />
       </div>
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
+      <p className="signin-description">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
       {authMode === "login" ? <>
         <div className="login-google-area"><div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div></div>
