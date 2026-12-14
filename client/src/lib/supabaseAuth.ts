@@ -235,7 +235,7 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
     text: "continue_with",
     shape: "pill",
     logo_alignment: "left",
-    width: Math.max(220, Math.min(380, Math.floor(container.getBoundingClientRect().width || 320))),
+    width: Math.max(200, Math.min(420, Math.floor(container.getBoundingClientRect().width || container.parentElement?.getBoundingClientRect().width || 320))),
   });
 }
 
