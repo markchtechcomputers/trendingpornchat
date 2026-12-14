@@ -1695,3 +1695,25 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
     padding:30px 22px!important;
   }
 }
+
+
+/* Same-tab Google OAuth button: no Google popup/child window. */
+.signin-screen-glass .login-google-area .google-same-tab-button{
+  appearance:none!important;width:100%!important;min-height:54px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:12px!important;padding:0 20px!important;border:1px solid #d5dce7!important;
+  border-radius:14px!important;background:#fff!important;color:#202124!important;
+  font:600 15px/1.2 Arial,sans-serif!important;cursor:pointer!important;
+  box-shadow:0 2px 5px rgba(30,45,70,.08)!important;
+}
+.signin-screen-glass .login-google-area .google-same-tab-button:hover{
+  background:#f8faff!important;border-color:#b8c6da!important;
+}
+.signin-screen-glass .login-google-area .google-same-tab-button:disabled{
+  opacity:.65!important;cursor:wait!important;
+}
+.signin-screen-glass .login-google-area .google-same-tab-mark{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:22px!important;height:22px!important;border-radius:50%!important;
+  color:#4285f4!important;font:700 21px/1 Arial,sans-serif!important;
+}
