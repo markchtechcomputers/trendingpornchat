@@ -60,71 +60,19 @@ function normalize(data: any): AuthSession {
   };
 }
 
-const PKCE_VERIFIER_KEY = "tp-chat-google-pkce-verifier";
-
-function base64Url(bytes: Uint8Array) {
-  let binary = "";
-  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-async function createPkcePair() {
-  const random = crypto.getRandomValues(new Uint8Array(32));
-  const verifier = base64Url(random);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
-}
-
-export async function consumeOAuthCallback() {
-  if (typeof window === "undefined") return;
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("code");
-  const oauthError = params.get("error_description") || params.get("error");
-  if (oauthError) {
-    window.history.replaceState({}, document.title, window.location.pathname);
-    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: oauthError }));
-    return;
-  }
-
-  // Keep compatibility with existing password-recovery links and older sessions.
-  if (!code && window.location.hash.includes("access_token=")) {
-    const hash = new URLSearchParams(window.location.hash.slice(1));
-    const access = hash.get("access_token");
-    const refresh = hash.get("refresh_token");
-    if (access && refresh) {
-      const user: AuthSession["user"] = { id: hash.get("user_id") || "", email: hash.get("email") || undefined };
-      save({ access_token: access, refresh_token: refresh, expires_at: Number(hash.get("expires_at")) || Math.floor(Date.now()/1000)+Number(hash.get("expires_in")||3600), user });
-      if (hash.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
-      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-    }
-    return;
-  }
-  if (!code) return;
-
-  const verifier = localStorage.getItem(PKCE_VERIFIER_KEY);
-  if (!verifier) {
-    window.history.replaceState({}, document.title, window.location.pathname);
-    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: "Google sign-in expired or was started in another browser session. Please try again." }));
-    return;
-  }
-
-  try {
-    const data = await request("token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
-    if (!data.access_token || !data.refresh_token || !data.user?.id) {
-      throw new Error("Google sign-in returned an incomplete session. Please try again.");
-    }
-    save(normalize(data));
-    localStorage.removeItem(PKCE_VERIFIER_KEY);
-    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
-  } catch (error) {
-    localStorage.removeItem(PKCE_VERIFIER_KEY);
-    window.history.replaceState({}, document.title, window.location.pathname);
-    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", {
-      detail: error instanceof Error ? error.message : "Google sign-in could not be completed. Please try again."
-    }));
+export function consumeOAuthCallback() {
+  if (typeof window === "undefined" || !window.location.hash.includes("access_token=")) return;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const access = params.get("access_token");
+  const refresh = params.get("refresh_token");
+  if (access && refresh) {
+    const user: AuthSession["user"] = { id: params.get("user_id") || "", email: params.get("email") || undefined };
+    save({ access_token: access, refresh_token: refresh, expires_at: Number(params.get("expires_at")) || Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600), user });
+    if (params.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   }
 }
-void consumeOAuthCallback();
+consumeOAuthCallback();
 
 let refreshInFlight: Promise<string | null> | null = null;
 
@@ -215,42 +163,127 @@ export async function updatePassword(password: string) {
 export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
 
 
-// Google sign-in uses a same-tab Supabase OAuth redirect.
-// This avoids opening a separate Google popup or browser window.
-export async function mountGoogleSignInButton(container: HTMLElement) {
-  container.innerHTML = "";
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "google-same-tab-button";
-  button.setAttribute("aria-label", "Continue with Google");
-  button.innerHTML = '<span class="google-same-tab-mark" aria-hidden="true">G</span><span>Continue with Google</span>';
-  button.addEventListener("click", () => {
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-    void signInWithGoogle().catch(error => {
-      button.disabled = false;
-      button.removeAttribute("aria-busy");
-      window.dispatchEvent(new CustomEvent("tp-chat-auth-error", {
-        detail: error instanceof Error ? error.message : "Google sign-in could not start. Please try again."
-      }));
+let googleIdentityReady: Promise<void> | null = null;
+let googleSignInResolve: (() => void) | null = null;
+let googleSignInReject: ((error: Error) => void) | null = null;
+
+async function prepareGoogleIdentity() {
+  if (googleIdentityReady) return googleIdentityReady;
+  googleIdentityReady = (async () => {
+    const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
+    if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
+    const config = await configResponse.json() as { clientId?: string };
+    if (!config.clientId) throw new Error("Google sign-in needs GOOGLE_CLIENT_ID configured on the chat service.");
+    const w = window as any;
+    if (!w.google?.accounts?.id) {
+      await new Promise<void>((resolve, reject) => {
+        const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
+        const script = existing ?? document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.dataset.googleIdentity = "true";
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Google sign-in could not load. Check your connection and try again."));
+        if (!existing) document.head.appendChild(script);
+      });
+    }
+    if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
+    w.google.accounts.id.initialize({
+      client_id: config.clientId,
+      callback: async (response: { credential?: string }) => {
+        try {
+          if (!response.credential) throw new Error("Google did not return an identity token.");
+          // Google may include a nonce claim in its ID token. Supabase requires
+          // the same nonce to be supplied alongside that token; omitting it
+          // causes a nonce mismatch validation error.
+          let nonce: string | undefined;
+          try {
+            const encodedPayload = response.credential.split(".")[1];
+            if (encodedPayload) {
+              const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
+              const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+              if (typeof payload.nonce === "string" && payload.nonce) nonce = payload.nonce;
+            }
+          } catch {
+            // Supabase will validate the original ID token if it has no nonce claim.
+          }
+          const data = await request("token?grant_type=id_token", {
+            provider: "google",
+            id_token: response.credential,
+            ...(nonce ? { nonce } : {}),
+          });
+          save(normalize(data));
+          googleSignInResolve?.();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Google sign-in failed.";
+          googleSignInReject?.(new Error(message));
+          window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: message }));
+        } finally {
+          googleSignInResolve = null;
+          googleSignInReject = null;
+        }
+      },
+      ux_mode: "popup",
+      // Always require an explicit account choice. Do not enable the FedCM
+      // button's returning-user auto-select behavior.
+      auto_select: false,
+      use_fedcm_for_button: false,
+      button_auto_select: false,
     });
+  })().catch(error => {
+    googleIdentityReady = null;
+    throw error;
   });
-  container.appendChild(button);
+  return googleIdentityReady;
 }
 
-export async function signInWithGoogle() {
-  const { url, key } = configured();
-  const { verifier, challenge } = await createPkcePair();
-  localStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+// Mount Google's official button so the browser receives a genuine Google sign-in
+// interaction. The One Tap prompt is not a reliable replacement for a clicked button.
+export async function mountGoogleSignInButton(container: HTMLElement) {
+  await prepareGoogleIdentity();
+  const google = (window as any).google;
+  container.innerHTML = "";
+  google.accounts.id.renderButton(container, {
+    type: "standard",
+    theme: "outline",
+    // Use Google's genuine button so a click opens Google's account chooser.
+    size: "large",
+    text: "continue_with",
+    shape: "rectangular",
+    logo_alignment: "left",
+    width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width || container.parentElement?.getBoundingClientRect().width || 320))),
+  });
+}
 
-  const authorizeUrl = new URL(`${url}/auth/v1/authorize`);
-  authorizeUrl.searchParams.set("provider", "google");
-  authorizeUrl.searchParams.set("redirect_to", window.location.origin);
-  authorizeUrl.searchParams.set("apikey", key);
-  authorizeUrl.searchParams.set("code_challenge", challenge);
-  authorizeUrl.searchParams.set("code_challenge_method", "s256");
-  authorizeUrl.searchParams.set("flow_type", "pkce");
-  window.location.assign(authorizeUrl.toString());
+// Warm up Google's library and fetch the public client ID as soon as this module loads.
+// This avoids waiting for network requests after the user clicks, which can cause browsers
+// to lose the user gesture and block Google's sign-in window.
+void prepareGoogleIdentity().catch(error => {
+  console.warn("[Google sign-in] Preload failed:", error);
+});
+
+export async function signInWithGoogle() {
+  // The identity script/config should already be loaded before the click.
+  await prepareGoogleIdentity();
+  return new Promise<void>((resolve, reject) => {
+    googleSignInResolve = resolve;
+    googleSignInReject = reject;
+    const google = (window as any).google;
+    try {
+      google.accounts.id.prompt((notification: any) => {
+        if (notification?.isNotDisplayed?.()) {
+          googleSignInResolve = null;
+          googleSignInReject = null;
+          reject(new Error("Google sign-in could not open. Allow pop-ups for chat.trendingporn.top and try again."));
+        }
+      });
+    } catch (error) {
+      googleSignInResolve = null;
+      googleSignInReject = null;
+      reject(error instanceof Error ? error : new Error("Google sign-in could not open."));
+    }
+  });
 }
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
