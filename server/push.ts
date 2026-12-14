@@ -7,20 +7,21 @@ type PushPayload = { title: string; body: string; url?: string; tag?: string };
 export function isValidPushEndpoint(value: string) {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase();
-    return url.protocol === "https:" && (
-      // Chromium-based Android browsers may use either current FCM or the
-      // legacy Android GCM endpoint. Keep the allowlist restricted to
-      // recognized browser push service domains to avoid arbitrary SSRF.
+    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+
+    // Chrome on Android uses Google's FCM Web Push endpoint. Accept the
+    // documented FCM host and Google API subdomains; also retain the
+    // standard Mozilla, Apple, Windows and Opera browser push services.
+    return host === "fcm.googleapis.com" ||
       host === "android.googleapis.com" ||
-      host === "fcm.googleapis.com" ||
+      host === "googleapis.com" ||
       host.endsWith(".googleapis.com") ||
       host === "push.services.mozilla.com" ||
       host.endsWith(".push.services.mozilla.com") ||
       host.endsWith(".push.apple.com") ||
       host.endsWith(".notify.windows.com") ||
-      host.endsWith(".push.services.opera.com")
-    );
+      host.endsWith(".push.services.opera.com");
   } catch {
     return false;
   }
