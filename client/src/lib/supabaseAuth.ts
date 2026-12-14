@@ -163,110 +163,20 @@ export async function updatePassword(password: string) {
 export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
 
 
-let googleIdentityReady: Promise<void> | null = null;
-let googleSignInResolve: (() => void) | null = null;
-let googleSignInReject: ((error: Error) => void) | null = null;
-
-async function prepareGoogleIdentity() {
-  if (googleIdentityReady) return googleIdentityReady;
-  googleIdentityReady = (async () => {
-    const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
-    if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
-    const config = await configResponse.json() as { clientId?: string };
-    if (!config.clientId) throw new Error("Google sign-in needs GOOGLE_CLIENT_ID configured on the chat service.");
-    const w = window as any;
-    if (!w.google?.accounts?.id) {
-      await new Promise<void>((resolve, reject) => {
-        const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
-        const script = existing ?? document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.dataset.googleIdentity = "true";
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Google sign-in could not load. Check your connection and try again."));
-        if (!existing) document.head.appendChild(script);
-      });
-    }
-    if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
-    w.google.accounts.id.initialize({
-      client_id: config.clientId,
-      callback: async (response: { credential?: string }) => {
-        try {
-          if (!response.credential) throw new Error("Google did not return an identity token.");
-          // Google may include a nonce claim in its ID token. Supabase requires
-          // the same nonce to be supplied alongside that token; omitting it
-          // causes a nonce mismatch validation error.
-          let nonce: string | undefined;
-          try {
-            const encodedPayload = response.credential.split(".")[1];
-            if (encodedPayload) {
-              const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
-              const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
-              if (typeof payload.nonce === "string" && payload.nonce) nonce = payload.nonce;
-            }
-          } catch {
-            // Supabase will validate the original ID token if it has no nonce claim.
-          }
-          const data = await request("token?grant_type=id_token", {
-            provider: "google",
-            id_token: response.credential,
-            ...(nonce ? { nonce } : {}),
-          });
-          save(normalize(data));
-          googleSignInResolve?.();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Google sign-in failed.";
-          googleSignInReject?.(new Error(message));
-          window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: message }));
-        } finally {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-        }
-      },
-      ux_mode: "popup",
-      // Always require an explicit account choice. Do not enable the FedCM
-      // button's returning-user auto-select behavior.
-      auto_select: false,
-      use_fedcm_for_button: false,
-      button_auto_select: false,
-    });
-  })().catch(error => {
-    googleIdentityReady = null;
-    throw error;
-  });
-  return googleIdentityReady;
+/**
+ * Start Google's standard OAuth flow through Supabase.
+ * This uses the configured Google provider and returns to this same tab.
+ * Supabase completes the provider exchange and returns access/refresh tokens
+ * in the URL fragment, which consumeOAuthCallback() persists on page load.
+ */
+export function signInWithGoogle(): void {
+  const { url } = configured();
+  const authorizeUrl = new URL(`${url}/auth/v1/authorize`);
+  authorizeUrl.searchParams.set("provider", "google");
+  authorizeUrl.searchParams.set("redirect_to", window.location.origin + "/");
+  window.location.assign(authorizeUrl.toString());
 }
 
-// Warm up Google's library and fetch the public client ID as soon as this module loads.
-// This avoids waiting for network requests after the user clicks, which can cause browsers
-// to lose the user gesture and block Google's sign-in window.
-void prepareGoogleIdentity().catch(error => {
-  console.warn("[Google sign-in] Preload failed:", error);
-});
-
-export async function signInWithGoogle() {
-  // The identity script/config should already be loaded before the click.
-  await prepareGoogleIdentity();
-  return new Promise<void>((resolve, reject) => {
-    googleSignInResolve = resolve;
-    googleSignInReject = reject;
-    const google = (window as any).google;
-    try {
-      google.accounts.id.prompt((notification: any) => {
-        if (notification?.isNotDisplayed?.()) {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-          reject(new Error("Google sign-in could not open. Allow pop-ups for chat.trendingporn.top and try again."));
-        }
-      });
-    } catch (error) {
-      googleSignInResolve = null;
-      googleSignInReject = null;
-      reject(error instanceof Error ? error : new Error("Google sign-in could not open."));
-    }
-  });
-}
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
 
