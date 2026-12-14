@@ -311,7 +311,7 @@ export default function Home() {
       <p className="signin-description">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
       {authMode === "login" ? <>
-        <div className="login-google-area"><div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div></div>
+        <div className="login-google-area" aria-label="Google sign in"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div>
         <div className="login-or"><span/>OR<span/></div>
         {!showEmailLogin ? <button className="email-login-choice" type="button" onClick={()=>{setShowEmailLogin(true);setAuthNotice("");}}>Sign in with email</button> : <>
           <form className="email-auth-form" onSubmit={submitEmailAuth}>
