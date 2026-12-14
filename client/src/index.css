@@ -1132,3 +1132,140 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .signin-screen-glass .login-form-mode .signin-description{margin-bottom:20px}
 @media(max-width:520px){.signin-screen-glass{padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))!important}.signin-screen-glass .login-wrapper{max-width:430px;padding:30px 22px 25px!important;border-radius:22px!important}.signin-screen-glass .logo-box{width:68px;height:68px;border-radius:18px;margin-bottom:19px}.signin-screen-glass .signin-brand-logo{width:52px;height:52px;max-width:52px;max-height:52px}.signin-screen-glass .heading{font-size:27px!important}.signin-screen-glass .signin-description{font-size:12px;margin-bottom:21px}.signin-screen-glass .auth-input-wrap{height:49px}}
 @media(max-height:720px){.signin-screen-glass{align-items:flex-start;overflow-y:auto!important}.signin-screen-glass .login-wrapper{margin:auto!important}}
+
+/* Production sign-in: one card, one logo, no decorative nested panels */
+.signin-screen-glass{
+  min-height:100svh!important;min-height:100dvh!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow-y:auto!important;padding:28px 18px!important;
+  background:#eef3f9!important;color:#1e293b!important;
+}
+.signin-screen-glass .login-orb{display:none!important}
+.signin-screen-glass .login-wrapper{
+  width:100%!important;max-width:440px!important;
+  padding:36px 30px 32px!important;margin:auto!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  border:1px solid rgba(226,232,240,.9)!important;border-radius:28px!important;
+  background:#fff!important;box-shadow:0 12px 36px -12px rgba(15,23,42,.10)!important;
+  backdrop-filter:none!important;text-align:center!important;
+}
+.signin-screen-glass .logo-box{
+  width:68px!important;height:68px!important;margin:0 auto 24px!important;
+  border-radius:17px!important;overflow:hidden!important;
+  border:1px solid #e2e8f0!important;background:#f8fafc!important;
+  box-shadow:0 2px 7px rgba(15,23,42,.06)!important;
+}
+.signin-screen-glass .signin-brand-logo{
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  object-fit:cover!important;border-radius:inherit!important;filter:none!important;
+}
+.signin-screen-glass .heading{
+  margin:0!important;color:#1e293b!important;
+  font-family:"Plus Jakarta Sans","DM Sans",sans-serif!important;
+  font-size:clamp(29px,7vw,32px)!important;line-height:1.2!important;
+  font-weight:800!important;letter-spacing:-.045em!important;text-align:center!important;
+}
+.signin-screen-glass .signin-description{
+  margin:8px 0 27px!important;color:#94a3b8!important;
+  font-size:14px!important;line-height:1.6!important;font-weight:500!important;
+}
+.signin-screen-glass .auth-notice{margin:0 0 18px!important}
+.signin-screen-glass .login-google-area{
+  width:100%!important;min-height:54px!important;padding:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;border:1px solid #e2e8f0!important;border-radius:16px!important;
+  background:#fff!important;box-shadow:none!important;
+}
+.signin-screen-glass .google-signin-mount{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;min-height:52px!important;margin:0!important;padding:0!important;
+  background:transparent!important;
+}
+.signin-screen-glass .google-signin-mount iframe{max-width:100%!important}
+.signin-screen-glass .login-or{margin:20px 0!important;gap:14px!important;color:#94a3b8!important;font-size:10px!important;letter-spacing:.12em!important}
+.signin-screen-glass .login-or span{height:1px!important;background:#e2e8f0!important}
+.signin-screen-glass .email-login-choice{
+  width:100%!important;height:54px!important;border:1px solid #e2e8f0!important;
+  border-radius:16px!important;background:#fff!important;color:#334155!important;
+  box-shadow:none!important;font:700 14px "Plus Jakarta Sans","DM Sans",sans-serif!important;
+  transition:background .18s,border-color .18s!important;backdrop-filter:none!important;
+}
+.signin-screen-glass .email-login-choice:hover{background:#f8fafc!important;border-color:#cbd5e1!important;transform:none!important}
+.signin-screen-glass .email-auth-form{gap:14px!important}
+.signin-screen-glass .auth-field{gap:7px!important;color:#64748b!important;font-size:12px!important;font-weight:700!important}
+.signin-screen-glass .auth-field>span:first-child{font-size:12px!important;color:#64748b!important}
+.signin-screen-glass .auth-input-wrap{
+  height:50px!important;padding:0 14px!important;border:1px solid #e2e8f0!important;
+  border-radius:12px!important;background:#f8fafc!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+.signin-screen-glass .auth-input-wrap:focus-within{border-color:#60a5fa!important;background:#fff!important;box-shadow:0 0 0 3px rgba(59,130,246,.12)!important}
+.signin-screen-glass .auth-input-wrap>svg{width:18px!important;height:18px!important;color:#94a3b8!important}
+.signin-screen-glass .input-divider{height:19px!important;width:1px!important;margin:0 11px!important;background:#e2e8f0!important}
+.signin-screen-glass .auth-input-wrap input{font:500 14px "Plus Jakarta Sans","DM Sans",sans-serif!important;color:#1e293b!important}
+.signin-screen-glass .auth-input-wrap input::placeholder{color:#94a3b8!important;font-weight:500!important}
+.signin-screen-glass .auth-input-wrap input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #f8fafc inset!important;-webkit-text-fill-color:#1e293b!important}
+.signin-screen-glass .auth-password-toggle{color:#64748b!important}
+.signin-screen-glass .login-forgot-row button{color:#2f5cf2!important;font-size:12px!important;font-weight:700!important}
+.signin-screen-glass .auth-captcha{color:#64748b!important;font-size:11px!important}
+.signin-screen-glass .auth-captcha>div{border:1px solid #e2e8f0!important;border-radius:12px!important;background:#fff!important}
+.signin-screen-glass .auth-submit.btn-primary{
+  width:100%!important;height:52px!important;margin-top:2px!important;
+  border:0!important;border-radius:14px!important;background:#1e293b!important;
+  color:#fff!important;box-shadow:none!important;
+  font:700 14px "Plus Jakarta Sans","DM Sans",sans-serif!important;
+}
+.signin-screen-glass .auth-submit.btn-primary:hover:not(:disabled){background:#334155!important;transform:none!important}
+.signin-screen-glass .login-create-account{margin-top:27px!important;color:#94a3b8!important;font-size:13px!important;font-weight:500!important}
+.signin-screen-glass .login-create-account button{color:#2f5cf2!important;font-size:13px!important;font-weight:800!important}
+.signin-screen-glass .login-create-account button:hover{text-decoration:underline!important}
+.signin-screen-glass .login-form-mode .heading{margin-bottom:0!important}
+.signin-screen-glass .login-form-mode .signin-description{margin-bottom:22px!important}
+@media(max-width:520px){
+  .signin-screen-glass{padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))!important}
+  .signin-screen-glass .login-wrapper{max-width:440px!important;padding:30px 22px 26px!important;border-radius:24px!important}
+  .signin-screen-glass .logo-box{width:62px!important;height:62px!important;margin-bottom:21px!important}
+  .signin-screen-glass .signin-description{font-size:13px!important;margin-bottom:23px!important}
+  .signin-screen-glass .auth-input-wrap{height:49px!important}
+}
+@media(max-height:680px){
+  .signin-screen-glass{align-items:flex-start!important}
+  .signin-screen-glass .login-wrapper{margin:auto!important}
+}
+
+/* Mobile community navigation: clear drawer, full-width actions and reliable dismissal */
+.cm-mobile-backdrop{
+  display:none;
+}
+@media(max-width:680px){
+  .cm-mobile-backdrop{
+    display:block;position:fixed;z-index:79;inset:0;width:100%;height:100%;
+    border:0;border-radius:0;background:rgba(15,23,42,.42);
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  }
+  .cm-side.mobile-open{
+    position:fixed!important;z-index:80!important;inset:0 auto 0 0!important;
+    width:min(86vw,320px)!important;height:100dvh!important;
+    padding:calc(18px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))!important;
+    border-right:1px solid #e2e8f0!important;border-radius:0 20px 20px 0;
+    box-shadow:16px 0 48px rgba(15,23,42,.16)!important;
+    transform:translateX(0)!important;overflow:hidden!important;
+  }
+  .cm-side nav{
+    display:flex!important;flex-direction:column!important;gap:5px!important;
+    padding:10px 0 14px!important;border-bottom:1px solid var(--cm-line)!important;
+  }
+  .cm-side nav button{
+    width:100%!important;min-height:46px!important;padding:0 13px!important;
+    display:flex!important;flex-direction:row!important;justify-content:flex-start!important;
+    align-items:center!important;gap:13px!important;border-radius:11px!important;
+    font-size:13px!important;white-space:normal!important;text-align:left!important;
+  }
+  .cm-side nav button svg{width:19px!important;height:19px!important;flex:none!important}
+  .cm-side nav button.on{background:#edf5ff!important;color:#245b9e!important}
+  .cm-side nav button i{position:static!important;margin-left:auto!important}
+  .cm-mobile-close{width:34px;height:34px;border-radius:10px;background:#f1f5f9!important;color:#475569!important}
+  .cm-mobile-menu{width:38px!important;height:38px!important;border-radius:11px!important;background:#f1f5f9!important;color:#334155!important}
+  .cm-list-title{padding:16px 5px 9px!important}
+  .cm-account{padding-bottom:calc(4px + env(safe-area-inset-bottom))!important}
+  .cm-top{padding-top:env(safe-area-inset-top)!important}
+}
