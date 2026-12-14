@@ -272,7 +272,7 @@ let turnstileConfigReady: Promise<string> | null = null;
 
 async function loadTurnstile() {
   if (!turnstileConfigReady) {
-    turnstileConfigReady = fetch("/api/auth/captcha/config", { cache: "force-cache" })
+    turnstileConfigReady = fetch("/api/auth/captcha/config", { cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error("Security check configuration could not be loaded.");
         const config = await response.json() as { siteKey?: string };
