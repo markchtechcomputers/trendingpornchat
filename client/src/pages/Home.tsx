@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
-import { isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
+import { currentSession, isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
@@ -274,7 +274,11 @@ export default function Home() {
     reader.readAsDataURL(file);
   };
 
-  if (auth.loading) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
+  const savedSession = currentSession();
+  const hasUsableSavedSession = Boolean(savedSession?.access_token && savedSession.expires_at > Math.floor(Date.now() / 1000));
+  // Do not hold the sign-in screen behind a network auth check for visitors.
+  // Only show the connection screen while restoring a still-valid saved session.
+  if (auth.loading && hasUsableSavedSession) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
   if (!signedIn) return <main className="signin-screen">
     <div className="signin-orbit orbit-one" aria-hidden="true" /><div className="signin-orbit orbit-two" aria-hidden="true" />
