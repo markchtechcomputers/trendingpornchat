@@ -1095,3 +1095,40 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 @media(max-width:360px){
   .signin-screen-glass .login-wrapper{padding:26px 18px 23px!important}
 }
+
+/* Refined, production-ready authentication layout */
+.signin-screen-glass{background:linear-gradient(135deg,#eef4fc 0%,#e8eff9 52%,#f5f7fb 100%)!important;padding:32px 20px!important}
+.signin-screen-glass .login-orb{opacity:.42;filter:blur(1px)}
+.signin-screen-glass .login-wrapper{max-width:440px!important;padding:38px 36px 32px!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:26px!important;background:rgba(255,255,255,.88)!important;box-shadow:0 24px 70px rgba(31,57,91,.12),0 2px 8px rgba(31,57,91,.04)!important;backdrop-filter:blur(22px)!important}
+.signin-screen-glass .logo-box{width:76px;height:76px;border-radius:21px;margin-bottom:22px;border:1px solid #e8edf5;background:#fff;box-shadow:0 5px 18px rgba(25,53,91,.08)}
+.signin-screen-glass .signin-brand-logo{width:58px;height:58px;max-width:58px;max-height:58px;border-radius:14px;filter:none}
+.signin-screen-glass .heading{margin:0 0 8px!important;color:#172b4d!important;font-size:30px!important;line-height:1.2!important;letter-spacing:-.045em!important;font-weight:800!important}
+.signin-screen-glass .signin-description{max-width:330px;margin:0 auto 25px;color:#718096;font-size:13px;line-height:1.6;font-weight:500;text-align:center}
+.signin-screen-glass .google-signin-wrap{min-height:54px;padding:3px;border-radius:12px;background:#fff;border:1px solid #dce4ef;box-shadow:0 2px 5px rgba(24,49,84,.04);backdrop-filter:none}
+.signin-screen-glass .google-signin-mount{min-height:46px}
+.signin-screen-glass .login-or{margin:18px 0;color:#8794a8;font-size:10px;letter-spacing:.13em}
+.signin-screen-glass .login-or span{height:1px;background:#e5eaf1}
+.signin-screen-glass .email-login-choice{height:50px;border-radius:12px;background:#fff;border:1px solid #dce4ef;box-shadow:0 2px 5px rgba(24,49,84,.04);color:#253b5b;font-size:14px;backdrop-filter:none;transition:background .18s,border-color .18s,transform .18s}
+.signin-screen-glass .email-login-choice:hover{background:#f8faff;border-color:#b9cbe3;transform:translateY(-1px)}
+.signin-screen-glass .email-auth-form{gap:14px}
+.signin-screen-glass .auth-field{gap:7px;font-size:13px;color:#34445e;font-weight:650}
+.signin-screen-glass .auth-field>span:first-child{font-size:12px;font-weight:700;color:#465873}
+.signin-screen-glass .auth-input-wrap{height:50px;padding:0 13px;border-radius:11px;background:#fff;border:1px solid #dce4ef;box-shadow:none;backdrop-filter:none}
+.signin-screen-glass .auth-input-wrap:focus-within{background:#fff;border-color:#6d98d3;box-shadow:0 0 0 3px rgba(76,132,205,.12)}
+.signin-screen-glass .auth-input-wrap>svg{width:18px;height:18px;color:#8292aa}
+.signin-screen-glass .input-divider{height:19px;width:1px;background:#e1e7ef;margin:0 11px}
+.signin-screen-glass .auth-input-wrap input{font-size:14px!important;font-weight:500!important}
+.signin-screen-glass .auth-input-wrap input::placeholder{font-weight:400;color:#9aa7b8}
+.signin-screen-glass .auth-password-toggle{color:#71829a}
+.signin-screen-glass .login-forgot-row button{font-size:12px;color:#2863a9}
+.signin-screen-glass .auth-captcha{color:#596b83;font-size:11px}
+.signin-screen-glass .auth-captcha>div{border:1px solid #e3e9f1;border-radius:10px}
+.signin-screen-glass .auth-submit.btn-primary{height:50px;margin-top:2px;border:0;border-radius:11px;background:#245b9e;box-shadow:0 5px 12px rgba(36,91,158,.18);font:700 14px "DM Sans",sans-serif;transition:background .18s,transform .18s}
+.signin-screen-glass .auth-submit.btn-primary:hover:not(:disabled){background:#194b88;transform:translateY(-1px)}
+.signin-screen-glass .login-create-account{margin-top:21px;color:#7a8799;font-size:12px;font-weight:500}
+.signin-screen-glass .login-create-account button{font-size:12px;color:#245b9e;font-weight:700}
+.signin-screen-glass .auth-notice{border:1px solid #d8e5f5;border-radius:10px;padding:11px 13px;font-size:12px;line-height:1.5}
+.signin-screen-glass .login-form-mode .heading{margin-bottom:7px!important}
+.signin-screen-glass .login-form-mode .signin-description{margin-bottom:20px}
+@media(max-width:520px){.signin-screen-glass{padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))!important}.signin-screen-glass .login-wrapper{max-width:430px;padding:30px 22px 25px!important;border-radius:22px!important}.signin-screen-glass .logo-box{width:68px;height:68px;border-radius:18px;margin-bottom:19px}.signin-screen-glass .signin-brand-logo{width:52px;height:52px;max-width:52px;max-height:52px}.signin-screen-glass .heading{font-size:27px!important}.signin-screen-glass .signin-description{font-size:12px;margin-bottom:21px}.signin-screen-glass .auth-input-wrap{height:49px}}
+@media(max-height:720px){.signin-screen-glass{align-items:flex-start;overflow-y:auto!important}.signin-screen-glass .login-wrapper{margin:auto!important}}
