@@ -249,14 +249,12 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   const google = (window as any).google;
   container.innerHTML = "";
   google.accounts.id.renderButton(container, {
-    type: "standard",
+    // Icon-only prevents Google from displaying a remembered account/email
+    // directly on the login screen. Clicking it still opens account selection.
+    type: "icon",
     theme: "outline",
-    // Use Google's genuine button so a click opens Google's account chooser.
     size: "large",
-    text: "continue_with",
-    shape: "rectangular",
-    logo_alignment: "left",
-    width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width || container.parentElement?.getBoundingClientRect().width || 320))),
+    shape: "circle",
   });
 }
 
