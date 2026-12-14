@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Community from "./pages/Community";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
+import PushNotificationsPrompt from "./components/PushNotificationsPrompt";
 
 function Router() {
   return (
@@ -26,6 +27,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <PWAInstallPrompt />
+          <PushNotificationsPrompt />
           <Router />
         </TooltipProvider>
       </ThemeProvider>
