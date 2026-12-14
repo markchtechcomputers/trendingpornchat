@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "wouter";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
 import { useTheme } from "@/contexts/ThemeContext";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users } from "lucide-react";
@@ -247,14 +248,14 @@ export default function Home() {
       <div className="brand-lockup"><span className="brand-sigil"><Radio size={19} /></span><div><b>TRENDING</b><small>CHANNELS</small></div></div>
       <div className="rail-label">YOUR BROADCASTS</div>
       <button className="rail-channel active"><Icon src={channel?.avatarUrl} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>Broadcasts + group chat</small></span><span className="rail-live" /></button>
-      <a href="/community" className="community-rail-link"><Users size={15} /> Community chat <span>New</span></a>
+      <Link href="/community" className="community-rail-link"><Users size={15} /> Community chat <span>Open</span></Link>
       <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>Admin-controlled group chat and broadcasts.</p></div></div>
       <div className="rail-bottom"><div className="age-pill"><span className="signal-dot" /> 18+ CHANNEL</div><span>Members react, admins publish.</span></div>
     </aside>
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><BadgeCheck size={17} /></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
+        <div className="header-actions"><Link href="/community" className="app-section-link"><Users size={15} /> Community</Link><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
