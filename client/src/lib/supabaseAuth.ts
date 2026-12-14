@@ -133,8 +133,9 @@ export async function getAccessToken(): Promise<string | null> {
   if (session.expires_at > Math.floor(Date.now() / 1000) + 60) return session.access_token;
   return refreshAccessToken();
 }
-export async function signInWithPassword(email: string, password: string) {
-  const data = await request("token?grant_type=password", { email, password });
+export async function signInWithPassword(email: string, password: string, captchaToken: string) {
+  if (!captchaToken) throw new Error("Complete the security check before signing in.");
+  const data = await request("token?grant_type=password", { email, password, gotrue_meta_security: { captcha_token: captchaToken } });
   save(normalize(data));
 }
 export async function signUp(email: string, password: string, captchaToken: string) {
@@ -143,9 +144,10 @@ export async function signUp(email: string, password: string, captchaToken: stri
   if (data.access_token && data.refresh_token) save(normalize(data));
   return Boolean(data.access_token);
 }
-export async function requestPasswordReset(email: string) {
+export async function requestPasswordReset(email: string, captchaToken: string) {
+  if (!captchaToken) throw new Error("Complete the security check before requesting a password reset.");
   const { url, key } = configured();
-  const response = await fetch(`${url}/auth/v1/recover`, { method:"POST", headers:{"Content-Type":"application/json",apikey:key}, body:JSON.stringify({email,redirect_to:`${window.location.origin}/?auth=reset`}) });
+  const response = await fetch(`${url}/auth/v1/recover`, { method:"POST", headers:{"Content-Type":"application/json",apikey:key}, body:JSON.stringify({email,redirect_to:`${window.location.origin}/?auth=reset`,gotrue_meta_security:{captcha_token:captchaToken}}) });
   const data = await response.json().catch(()=>({}));
   if(!response.ok) throw new AuthRequestError(data.msg||data.message||data.error_description||data.error||"Password reset request failed.",response.status,data.error_code||data.code||data.error);
 }
