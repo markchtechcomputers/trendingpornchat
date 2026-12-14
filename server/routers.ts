@@ -8,7 +8,7 @@ import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction } from "./db";
 import { z } from "zod";
-import { notifyPushSubscribers } from "./push";
+import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -47,7 +47,7 @@ export const appRouter = router({
   }),
   push: router({
     publicKey: publicProcedure.query(() => ({ publicKey: ENV.pushVapidPublicKey })),
-    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
+    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048).refine(isValidPushEndpoint, "Unsupported browser push endpoint."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
       .mutation(({ ctx, input }) => savePushSubscription(ctx.user.id, input.subscription)),
     unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().url().max(2048) }))
       .mutation(({ ctx, input }) => deletePushSubscription(ctx.user.id, input.endpoint)),
