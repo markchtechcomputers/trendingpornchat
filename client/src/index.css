@@ -1943,3 +1943,20 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
     padding: 0 !important;
   }
 }
+
+/* Fast, visible feedback while the Google account chooser/authentication opens. */
+.trending-login-page .google-loading-spinner {
+  display: inline-block !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  flex: 0 0 18px !important;
+  border: 2px solid #cbd5e1 !important;
+  border-top-color: #4285f4 !important;
+  border-radius: 50% !important;
+  animation: google-login-spin .65s linear infinite !important;
+}
+@keyframes google-login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .trending-login-page .google-loading-spinner { animation-duration: 1.5s !important; }
+}
