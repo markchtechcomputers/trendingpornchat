@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
 import { useTheme } from "@/contexts/ThemeContext";
+import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
@@ -279,7 +280,7 @@ export default function Home() {
                     <div className="post-meta"><strong>{post.authorName}</strong><span className="admin-tag"><ShieldCheck size={12} /> ADMIN</span><time>{new Date(post.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
                       <div className="post-menu">{isAdmin && <><button className="icon-button small admin-post-action edit-post" title="Edit broadcast" aria-label="Edit broadcast" onClick={() => { setEditingPostId(post.id); setPostText(parsed.text); setEditingMedia(parsed.media); setSelectedMedia([]); setAdminTab("post"); setModal("admin"); }}><Pencil size={15} /></button><button className="icon-button small admin-post-action delete-post" title="Delete broadcast" aria-label="Delete broadcast" onClick={() => { if (confirm("Delete this broadcast from the channel?")) hidePost.mutate({ postId: post.id }); }} disabled={hidePost.isPending}><Trash2 size={15} /></button></>}<button className="icon-button small" aria-label="Report post" title="Report post" onClick={() => { setReportId(post.id); setModal("report"); }}><MoreHorizontal size={18} /></button></div>
                     </div>
-                    {parsed.text && <p className="post-content">{parsed.text}</p>}
+                    {parsed.text && <SharedLink className="post-content" text={parsed.text} />}
                     {parsed.media.length > 0 && <div className="post-media-collection timeline-media">
                       <div className="media-collection-heading"><span><ImagePlus size={14} /> PHOTOS & VIDEOS</span><small>{parsed.media.length} items</small></div>
                       <div className="post-media-grid">{parsed.media.map((item, mediaIndex) => <div className="post-media-item" key={item.url}>
@@ -298,7 +299,7 @@ export default function Home() {
                     <div className="group-message-top"><strong>{message.authorName}</strong>
                       {(isAdmin || message.authorId === auth.user?.id) && <button className="icon-button small delete-post" aria-label="Delete group message" title="Delete message" disabled={deleteGroupMessage.isPending} onClick={() => { if (window.confirm("Delete this member message for everyone?")) deleteGroupMessage.mutate({ messageId: message.id }); }}><Trash2 size={14} /></button>}
                     </div>
-                    <p>{message.content}</p><time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+                    <SharedLink text={message.content} /><time>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
                   </div>
                 </article>;
               })())}
