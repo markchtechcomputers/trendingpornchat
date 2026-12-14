@@ -60,19 +60,71 @@ function normalize(data: any): AuthSession {
   };
 }
 
-export function consumeOAuthCallback() {
-  if (typeof window === "undefined" || !window.location.hash.includes("access_token=")) return;
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  const access = params.get("access_token");
-  const refresh = params.get("refresh_token");
-  if (access && refresh) {
-    const user: AuthSession["user"] = { id: params.get("user_id") || "", email: params.get("email") || undefined };
-    save({ access_token: access, refresh_token: refresh, expires_at: Number(params.get("expires_at")) || Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600), user });
-    if (params.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
-    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+const PKCE_VERIFIER_KEY = "tp-chat-google-pkce-verifier";
+
+function base64Url(bytes: Uint8Array) {
+  let binary = "";
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
+async function createPkcePair() {
+  const random = crypto.getRandomValues(new Uint8Array(32));
+  const verifier = base64Url(random);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+export async function consumeOAuthCallback() {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("code");
+  const oauthError = params.get("error_description") || params.get("error");
+  if (oauthError) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: oauthError }));
+    return;
+  }
+
+  // Keep compatibility with existing password-recovery links and older sessions.
+  if (!code && window.location.hash.includes("access_token=")) {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const access = hash.get("access_token");
+    const refresh = hash.get("refresh_token");
+    if (access && refresh) {
+      const user: AuthSession["user"] = { id: hash.get("user_id") || "", email: hash.get("email") || undefined };
+      save({ access_token: access, refresh_token: refresh, expires_at: Number(hash.get("expires_at")) || Math.floor(Date.now()/1000)+Number(hash.get("expires_in")||3600), user });
+      if (hash.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    }
+    return;
+  }
+  if (!code) return;
+
+  const verifier = localStorage.getItem(PKCE_VERIFIER_KEY);
+  if (!verifier) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: "Google sign-in expired or was started in another browser session. Please try again." }));
+    return;
+  }
+
+  try {
+    const data = await request("token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
+    if (!data.access_token || !data.refresh_token || !data.user?.id) {
+      throw new Error("Google sign-in returned an incomplete session. Please try again.");
+    }
+    save(normalize(data));
+    localStorage.removeItem(PKCE_VERIFIER_KEY);
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+  } catch (error) {
+    localStorage.removeItem(PKCE_VERIFIER_KEY);
+    window.history.replaceState({}, document.title, window.location.pathname);
+    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", {
+      detail: error instanceof Error ? error.message : "Google sign-in could not be completed. Please try again."
+    }));
   }
 }
-consumeOAuthCallback();
+void consumeOAuthCallback();
 
 let refreshInFlight: Promise<string | null> | null = null;
 
@@ -180,14 +232,18 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   container.appendChild(button);
 }
 
-export function signInWithGoogle() {
+export async function signInWithGoogle() {
   const { url, key } = configured();
-  const redirectTo = window.location.origin;
+  const { verifier, challenge } = await createPkcePair();
+  localStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+
   const authorizeUrl = new URL(`${url}/auth/v1/authorize`);
   authorizeUrl.searchParams.set("provider", "google");
-  authorizeUrl.searchParams.set("redirect_to", redirectTo);
-  // Supabase Auth accepts the public project key on the authorization URL.
+  authorizeUrl.searchParams.set("redirect_to", window.location.origin);
   authorizeUrl.searchParams.set("apikey", key);
+  authorizeUrl.searchParams.set("code_challenge", challenge);
+  authorizeUrl.searchParams.set("code_challenge_method", "s256");
+  authorizeUrl.searchParams.set("flow_type", "pkce");
   window.location.assign(authorizeUrl.toString());
 }
 export function signOut() { save(null); }
