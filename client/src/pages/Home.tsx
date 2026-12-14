@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
-import { currentSession, isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
+import { currentSession, isPasswordRecovery, signInWithGoogle, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
@@ -83,7 +83,6 @@ export default function Home() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [qrData, setQrData] = useState("");
-  const googleButtonRef = useRef<HTMLDivElement>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetRef = useRef<{getResponse:()=>string;reset:()=>void;remove:()=>void}|null>(null);
   const [authMode,setAuthMode]=useState<"login"|"signup"|"forgot"|"recovery">(isPasswordRecovery()?"recovery":"login");
@@ -93,6 +92,7 @@ export default function Home() {
   const [authPasswordConfirm,setAuthPasswordConfirm]=useState("");
   const [showAuthPassword,setShowAuthPassword]=useState(false);
   const [authBusy,setAuthBusy]=useState(false);
+  const [googleBusy,setGoogleBusy]=useState(false);
   const [authNotice,setAuthNotice]=useState("");
   const [authCaptchaToken,setAuthCaptchaToken]=useState("");
 
@@ -105,14 +105,17 @@ export default function Home() {
     return () => window.removeEventListener("tp-chat-auth-error", showAuthError);
   }, []);
 
-  useEffect(() => {
-    if (auth.loading || signedIn || authMode === "recovery" || !googleButtonRef.current) return;
-    let active = true;
-    mountGoogleSignInButton(googleButtonRef.current).catch(error => {
-      if (active) toast.error(error instanceof Error ? error.message : "Google sign-in could not load");
-    });
-    return () => { active = false; };
-  }, [auth.loading, signedIn, authMode]);
+  const handleGoogleSignIn = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Google sign-in could not start. Please try again.");
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
 
   useEffect(() => {
     // The email login form is rendered only after the user chooses email sign-in.
@@ -311,7 +314,15 @@ export default function Home() {
       <p className="signin-description">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
       {authMode === "login" ? <>
-        <div className="login-google-area" aria-label="Google sign in"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div>
+        <button type="button" className="login-google-area btn-google-custom" onClick={handleGoogleSignIn} disabled={googleBusy} aria-label="Continue with Google">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>{googleBusy ? "Connecting to Google…" : "Continue with Google"}</span>
+        </button>
         <div className="login-or"><span/>OR<span/></div>
         {!showEmailLogin ? <button className="email-login-choice" type="button" onClick={()=>{setShowEmailLogin(true);setAuthNotice("");}}>Sign in with email</button> : <>
           <form className="email-auth-form" onSubmit={submitEmailAuth}>
