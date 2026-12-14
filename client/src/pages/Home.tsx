@@ -150,7 +150,7 @@ export default function Home() {
       // Password recovery is verified by the one-time Supabase recovery session;
       // no Turnstile widget is rendered in this mode.
       if(authMode!=="recovery"&&!captchaToken)throw new Error("Complete the security check before continuing.");
-      if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword,captchaToken);turnstileWidgetRef.current?.reset();toast.success("Welcome back!");}
+      if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword,captchaToken);turnstileWidgetRef.current?.reset();toast.success("Welcome back!");window.location.replace("/");return;}
       else if(authMode==="signup"){
         if(authPassword.length<8)throw new Error("Use a password with at least 8 characters.");
         if(authPassword!==authPasswordConfirm)throw new Error("Your passwords do not match.");
