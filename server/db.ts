@@ -138,7 +138,7 @@ export async function savePushSubscription(userId: number, subscription: StoredP
   const next = [...current.filter(item => item.endpoint !== subscription.endpoint), subscription].slice(-5);
   await request("tp_chat_users", {
     method: "PATCH", query: `id=eq.${userId}`,
-    body: { push_subscriptions: next, updated_at: new Date().toISOString() },
+    body: { push_subscriptions: next },
     prefer: "return=minimal",
   });
   return { success: true };
@@ -162,7 +162,7 @@ export async function deletePushSubscription(userId: number, endpoint: string) {
   const current = Array.isArray(rows[0].push_subscriptions) ? rows[0].push_subscriptions : [];
   await request("tp_chat_users", {
     method: "PATCH", query: `id=eq.${userId}`,
-    body: { push_subscriptions: current.filter(item => item.endpoint !== endpoint), updated_at: new Date().toISOString() },
+    body: { push_subscriptions: current.filter(item => item.endpoint !== endpoint) },
     prefer: "return=minimal",
   });
   return { success: true };
