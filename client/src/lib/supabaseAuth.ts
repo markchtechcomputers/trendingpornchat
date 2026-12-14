@@ -27,6 +27,13 @@ function read(): AuthSession | null {
     return value?.access_token && value?.refresh_token ? value : null;
   } catch { return null; }
 }
+class AuthRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+    this.name = "AuthRequestError";
+  }
+}
+
 async function request(path: string, body: unknown) {
   const { url, key } = configured();
   const response = await fetch(`${url}/auth/v1/${path}`, {
@@ -35,7 +42,13 @@ async function request(path: string, body: unknown) {
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || "Authentication failed.");
+  if (!response.ok) {
+    throw new AuthRequestError(
+      data.msg || data.message || data.error_description || data.error || "Authentication failed.",
+      response.status,
+      data.error_code || data.code || data.error
+    );
+  }
   return data;
 }
 function normalize(data: any): AuthSession {
@@ -60,19 +73,64 @@ export function consumeOAuthCallback() {
 }
 consumeOAuthCallback();
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refresh = async (): Promise<string | null> => {
+    // Another tab may have refreshed the shared session while this tab waited.
+    const latest = read();
+    if (!latest) return null;
+    if (latest.expires_at > Math.floor(Date.now() / 1000) + 60) return latest.access_token;
+
+    try {
+      const data = await request("token?grant_type=refresh_token", { refresh_token: latest.refresh_token });
+      const next = normalize(data);
+      save(next);
+      return next.access_token;
+    } catch (error) {
+      // A temporary network/server failure must never erase a valid saved login.
+      // Only clear the session when Supabase explicitly rejects the refresh token.
+      const authError = error instanceof AuthRequestError ? error : null;
+      const code = authError?.code?.toLowerCase() ?? "";
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      const permanentlyInvalid = authError?.status === 400 && (
+        ["invalid_grant", "refresh_token_not_found", "invalid_refresh_token", "refresh_token_already_used"].includes(code) ||
+        message.includes("refresh token not found") ||
+        message.includes("invalid refresh token")
+      );
+      if (permanentlyInvalid) {
+        save(null);
+        return null;
+      }
+
+      console.warn("[Auth] Session refresh temporarily failed; keeping the saved login:", error);
+      const stillCurrent = read();
+      return stillCurrent && stillCurrent.expires_at > Math.floor(Date.now() / 1000)
+        ? stillCurrent.access_token
+        : null;
+    }
+  };
+
+  // Web Locks serialize refresh-token rotation across tabs and installed PWA windows.
+  const run = async () => {
+    if (typeof navigator !== "undefined" && "locks" in navigator) {
+      return (navigator as Navigator & { locks: { request<T>(name: string, callback: () => Promise<T>): Promise<T> } })
+        .locks.request("tp-chat-supabase-session-refresh", refresh);
+    }
+    return refresh();
+  };
+
+  if (!refreshInFlight) {
+    refreshInFlight = run().finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
 export async function getAccessToken(): Promise<string | null> {
   const session = read();
   if (!session) return null;
   if (session.expires_at > Math.floor(Date.now() / 1000) + 60) return session.access_token;
-  try {
-    const data = await request("token?grant_type=refresh_token", { refresh_token: session.refresh_token });
-    const next = normalize(data);
-    save(next);
-    return next.access_token;
-  } catch {
-    save(null);
-    return null;
-  }
+  return refreshAccessToken();
 }
 export async function signInWithPassword(email: string, password: string) {
   const data = await request("token?grant_type=password", { email, password });
