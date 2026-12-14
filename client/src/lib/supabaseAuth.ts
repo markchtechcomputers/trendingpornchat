@@ -163,159 +163,32 @@ export async function updatePassword(password: string) {
 export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
 
 
-let googleIdentityReady: Promise<void> | null = null;
-let googleSignInResolve: (() => void) | null = null;
-let googleSignInReject: ((error: Error) => void) | null = null;
-
-async function prepareGoogleIdentity() {
-  if (googleIdentityReady) return googleIdentityReady;
-  googleIdentityReady = (async () => {
-    const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
-    if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
-    const config = await configResponse.json() as { clientId?: string };
-    if (!config.clientId) throw new Error("Google sign-in needs GOOGLE_CLIENT_ID configured on the chat service.");
-    const w = window as any;
-    if (!w.google?.accounts?.id) {
-      await new Promise<void>((resolve, reject) => {
-        const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
-        const script = existing ?? document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.dataset.googleIdentity = "true";
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Google sign-in could not load. Check your connection and try again."));
-        if (!existing) document.head.appendChild(script);
-      });
-    }
-    if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
-    w.google.accounts.id.initialize({
-      client_id: config.clientId,
-      callback: async (response: { credential?: string }) => {
-        try {
-          if (!response.credential) throw new Error("Google did not return an identity token.");
-          // Google may include a nonce claim in its ID token. Supabase requires
-          // the same nonce to be supplied alongside that token; omitting it
-          // causes a nonce mismatch validation error.
-          let nonce: string | undefined;
-          try {
-            const encodedPayload = response.credential.split(".")[1];
-            if (encodedPayload) {
-              const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
-              const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
-              if (typeof payload.nonce === "string" && payload.nonce) nonce = payload.nonce;
-            }
-          } catch {
-            // Supabase will validate the original ID token if it has no nonce claim.
-          }
-          const data = await request("token?grant_type=id_token", {
-            provider: "google",
-            id_token: response.credential,
-            ...(nonce ? { nonce } : {}),
-          });
-          // Save the session and let the auth-change listener refresh the
-          // current user query. Avoid navigating the parent while Google is
-          // finishing its popup callback; that can make the Google window flash
-          // and close before its flow completes.
-          save(normalize(data));
-          googleSignInResolve?.();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Google sign-in failed.";
-          googleSignInReject?.(new Error(message));
-          window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: message }));
-        } finally {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-        }
-      },
-      ux_mode: "popup",
-      // Always require an explicit account choice. Do not enable the FedCM
-      // button's returning-user auto-select behavior.
-      auto_select: false,
-      use_fedcm_for_button: false,
-      button_auto_select: false,
-    });
-  })().catch(error => {
-    googleIdentityReady = null;
-    throw error;
-  });
-  return googleIdentityReady;
-}
-
-// Mount Google's official button so the browser receives a genuine Google sign-in
-// interaction. The One Tap prompt is not a reliable replacement for a clicked button.
+// Google sign-in uses a same-tab Supabase OAuth redirect.
+// This avoids opening a separate Google popup or browser window.
 export async function mountGoogleSignInButton(container: HTMLElement) {
-  await prepareGoogleIdentity();
-  const google = (window as any).google;
   container.innerHTML = "";
-
-  // GIS renders its button inside an iframe and requires a pixel width.
-  // Establish the mount's full width before measuring so flex/grid sizing
-  // cannot collapse the iframe to its minimum content width.
-  container.style.setProperty("display", "flex", "important");
-  container.style.setProperty("width", "100%", "important");
-  container.style.setProperty("min-width", "0", "important");
-  container.style.setProperty("max-width", "100%", "important");
-  container.style.setProperty("flex", "0 0 100%", "important");
-  container.style.setProperty("align-self", "stretch", "important");
-  const measuredWidth = Math.floor(
-    container.getBoundingClientRect().width ||
-    container.parentElement?.getBoundingClientRect().width ||
-    360
-  );
-  const buttonWidth = Math.max(200, Math.min(400, measuredWidth));
-
-  google.accounts.id.renderButton(container, {
-    // GIS requires an explicit pixel width for its iframe button.
-    type: "standard",
-    theme: "outline",
-    size: "large",
-    text: "continue_with",
-    shape: "rectangular",
-    logo_alignment: "left",
-    width: buttonWidth,
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "google-same-tab-button";
+  button.setAttribute("aria-label", "Continue with Google");
+  button.innerHTML = '<span class="google-same-tab-mark" aria-hidden="true">G</span><span>Continue with Google</span>';
+  button.addEventListener("click", () => {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    void signInWithGoogle();
   });
-
-  // GIS creates its own iframe. Keep its actual rendered width aligned with
-  // the measured card width rather than allowing legacy CSS to shrink it.
-  const googleFrame = container.querySelector("iframe");
-  if (googleFrame) {
-    googleFrame.style.setProperty("display", "block", "important");
-    googleFrame.style.setProperty("width", `${buttonWidth}px`, "important");
-    googleFrame.style.setProperty("max-width", "100%", "important");
-    googleFrame.style.setProperty("height", "44px", "important");
-    googleFrame.style.setProperty("border", "0", "important");
-  }
+  container.appendChild(button);
 }
 
-// Warm up Google's library and fetch the public client ID as soon as this module loads.
-// This avoids waiting for network requests after the user clicks, which can cause browsers
-// to lose the user gesture and block Google's sign-in window.
-void prepareGoogleIdentity().catch(error => {
-  console.warn("[Google sign-in] Preload failed:", error);
-});
-
-export async function signInWithGoogle() {
-  // The identity script/config should already be loaded before the click.
-  await prepareGoogleIdentity();
-  return new Promise<void>((resolve, reject) => {
-    googleSignInResolve = resolve;
-    googleSignInReject = reject;
-    const google = (window as any).google;
-    try {
-      google.accounts.id.prompt((notification: any) => {
-        if (notification?.isNotDisplayed?.()) {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-          reject(new Error("Google sign-in could not open. Allow pop-ups for chat.trendingporn.top and try again."));
-        }
-      });
-    } catch (error) {
-      googleSignInResolve = null;
-      googleSignInReject = null;
-      reject(error instanceof Error ? error : new Error("Google sign-in could not open."));
-    }
-  });
+export function signInWithGoogle() {
+  const { url, key } = configured();
+  const redirectTo = window.location.origin;
+  const authorizeUrl = new URL(`${url}/auth/v1/authorize`);
+  authorizeUrl.searchParams.set("provider", "google");
+  authorizeUrl.searchParams.set("redirect_to", redirectTo);
+  // Supabase Auth accepts the public project key on the authorization URL.
+  authorizeUrl.searchParams.set("apikey", key);
+  window.location.assign(authorizeUrl.toString());
 }
 export function signOut() { save(null); }
 export function currentSession() { return read(); }
