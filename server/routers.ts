@@ -71,7 +71,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const result = await createGroupChatMessage(ctx.user.id, input.content);
         if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
-        await sendPushSafely({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message-" + Date.now() }, ctx.user.id);
+        await sendPushSafely({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/", tag: "group-message-" + Date.now() }, ctx.user.id);
         return result;
       }),
     deleteGroupMessage: protectedProcedure.input(z.object({ messageId: z.number().int().positive() }))
@@ -168,7 +168,7 @@ export const appRouter = router({
       catch(e) { throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"}); }
       try {
         const recipientId = await getCommunityDirectMessageRecipient(input.friendshipId,ctx.user.id);
-        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:(ctx.user.name||"Someone")+": "+(input.content.startsWith(COMMUNITY_MESSAGE_PREFIX)?(()=>{try{return JSON.parse(input.content.slice(COMMUNITY_MESSAGE_PREFIX.length)).caption||"You have a new private message.";}catch{return "You have a new private message.";}})():input.content).slice(0,100),url:"/community?friendship="+input.friendshipId,tag:"direct-message-"+input.friendshipId+"-"+Date.now()},undefined,[recipientId]);
+        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:"You have a new private message from "+(ctx.user.name||"someone")+". Tap to reply.",url:"/community?friendship="+input.friendshipId,tag:"direct-message-"+input.friendshipId+"-"+Date.now()},undefined,[recipientId]);
       } catch(error) { console.warn("[Push] Private message notification failed:",error); }
       return result;
     }),
