@@ -5,10 +5,10 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
+import { isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users } from "lucide-react";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -84,6 +84,16 @@ export default function Home() {
   const [shareUrl, setShareUrl] = useState("");
   const [qrData, setQrData] = useState("");
   const googleButtonRef = useRef<HTMLDivElement>(null);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetRef = useRef<{getResponse:()=>string;reset:()=>void;remove:()=>void}|null>(null);
+  const [authMode,setAuthMode]=useState<"login"|"signup"|"forgot"|"recovery">(isPasswordRecovery()?"recovery":"login");
+  const [authEmail,setAuthEmail]=useState("");
+  const [authPassword,setAuthPassword]=useState("");
+  const [authPasswordConfirm,setAuthPasswordConfirm]=useState("");
+  const [showAuthPassword,setShowAuthPassword]=useState(false);
+  const [authBusy,setAuthBusy]=useState(false);
+  const [authNotice,setAuthNotice]=useState("");
+  const [authCaptchaToken,setAuthCaptchaToken]=useState("");
 
   useEffect(() => {
     const showAuthError = (event: Event) => {
@@ -95,13 +105,39 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (auth.loading || signedIn || !googleButtonRef.current) return;
+    if (auth.loading || signedIn || authMode === "recovery" || !googleButtonRef.current) return;
     let active = true;
     mountGoogleSignInButton(googleButtonRef.current).catch(error => {
       if (active) toast.error(error instanceof Error ? error.message : "Google sign-in could not load");
     });
     return () => { active = false; };
-  }, [auth.loading, signedIn]);
+  }, [auth.loading, signedIn, authMode]);
+
+  useEffect(() => {
+    if(signedIn||authMode!=="signup"||!turnstileRef.current)return;
+    let active=true;
+    mountTurnstileWidget(turnstileRef.current,t=>{if(active)setAuthCaptchaToken(t);}).then(w=>{if(active)turnstileWidgetRef.current=w;else w.remove();}).catch(e=>{if(active)toast.error(e instanceof Error?e.message:"Security check could not load.");});
+    return()=>{active=false;turnstileWidgetRef.current?.remove();turnstileWidgetRef.current=null;setAuthCaptchaToken("");};
+  },[authMode,signedIn]);
+  const submitEmailAuth=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setAuthNotice("");setAuthBusy(true);
+    try{
+      if(authMode!=="recovery"&&!authEmail.trim())throw new Error("Enter your email address.");
+      if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword);toast.success("Welcome back!");}
+      else if(authMode==="signup"){
+        if(authPassword.length<8)throw new Error("Use a password with at least 8 characters.");
+        if(authPassword!==authPasswordConfirm)throw new Error("Your passwords do not match.");
+        const token=turnstileWidgetRef.current?.getResponse()||authCaptchaToken;
+        const ok=await auth.signUp(authEmail.trim(),authPassword,token);turnstileWidgetRef.current?.reset();setAuthPassword("");setAuthPasswordConfirm("");
+        if(ok)toast.success("Your account is ready. Welcome!");else{setAuthMode("login");setAuthNotice("Account created. Check your email and confirm your address before signing in.");}
+      }else if(authMode==="forgot"){await auth.requestPasswordReset(authEmail.trim());setAuthNotice("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");}
+      else{
+        if(authPassword.length<8)throw new Error("Use a password with at least 8 characters.");
+        if(authPassword!==authPasswordConfirm)throw new Error("Your passwords do not match.");
+        await auth.updatePassword(authPassword);setAuthPassword("");setAuthPasswordConfirm("");setAuthMode("login");setAuthNotice("Password updated successfully. Sign in with your new password.");window.history.replaceState({},document.title,window.location.pathname);
+      }
+    }catch(e){toast.error(e instanceof Error?e.message:"Authentication failed. Please try again.");}finally{setAuthBusy(false);}
+  };
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2500, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
@@ -239,29 +275,27 @@ export default function Home() {
   if (auth.loading) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
   if (!signedIn) return <main className="signin-screen">
-    <div className="signin-orbit orbit-one" aria-hidden="true" />
-    <div className="signin-orbit orbit-two" aria-hidden="true" />
-    <section className="signin-card" aria-labelledby="signin-title">
-      <div className="signin-brand">
-        <Icon className="signin-channel-icon" />
-        <div className="signin-brand-copy"><strong>TRENDING NOW</strong><span>THE COMMUNITY CHANNEL</span></div>
-      </div>
+    <div className="signin-orbit orbit-one" aria-hidden="true" /><div className="signin-orbit orbit-two" aria-hidden="true" />
+    <section className="signin-card signin-card-auth" aria-labelledby="signin-title">
+      <div className="signin-brand"><Icon className="signin-channel-icon" /><div className="signin-brand-copy"><strong>TRENDING NOW</strong><span>THE COMMUNITY CHANNEL</span></div></div>
       <div className="signin-kicker"><span className="signal-dot" /> YOUR SPACE, YOUR PEOPLE</div>
-      <h1 id="signin-title">Your feed.<br /><em>Your community.</em></h1>
-      <p>Follow the latest broadcasts, share reactions and join the conversation when the group chat is open.</p>
-      <div className="signin-benefits" aria-label="What you can do">
-        <span><Radio size={14} /> Live broadcasts</span>
-        <span><MessageCircle size={14} /> Group conversations</span>
-        <span><Users size={14} /> Community</span>
-      </div>
-      <div className="signin-action">
-        <span className="signin-action-label">CONTINUE WITH YOUR GOOGLE ACCOUNT</span>
-        <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
-      </div>
-      <div className="signin-safety"><ShieldCheck size={14} /> Secure sign-in powered by Google</div>
+      <h1 id="signin-title">{authMode==="signup"?<>Create your<br/><em>account.</em></>:authMode==="forgot"?<>Reset your<br/><em>password.</em></>:authMode==="recovery"?<>Choose a new<br/><em>password.</em></>:<>Your feed.<br/><em>Your community.</em></>}</h1>
+      <p>{authMode==="signup"?"Create an account to follow broadcasts and join the community.":authMode==="forgot"?"Enter your account email and we’ll send you a secure password reset link.":authMode==="recovery"?"Choose a strong new password for your account.":"Sign in to follow broadcasts, share reactions and join the conversation."}</p>
+      {authNotice&&<div className="auth-notice" role="status">{authNotice}</div>}
+      <form className="email-auth-form" onSubmit={submitEmailAuth}>
+        {authMode!=="recovery"&&<label className="auth-field"><span>Email address</span><span className="auth-input-wrap"><Mail size={17}/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>}
+        {authMode!=="forgot"&&<label className="auth-field"><span>{authMode==="recovery"?"New password":"Password"}</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="auth-password-toggle" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword?"Hide password":"Show password"}>{showAuthPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>}
+        {(authMode==="signup"||authMode==="recovery")&&<label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Enter your password again"/></span></label>}
+        {authMode==="signup"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
+        <button className="auth-submit" type="submit" disabled={authBusy||(authMode==="signup"&&!authCaptchaToken&&!turnstileWidgetRef.current)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
+      </form>
+      {authMode==="login"&&<button className="auth-text-link auth-forgot-link" type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button>}
+      {authMode!=="recovery"&&<div className="auth-mode-switch">{authMode==="signup"?"Already have an account?":"New to Trending Now?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></div>}
+      {authMode!=="recovery"&&<><div className="auth-or"><span/>OR<span/></div><div className="signin-action"><span className="signin-action-label">CONTINUE WITH GOOGLE</span><div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google"/></div></div></>}
+      {authMode==="recovery"&&<button className="auth-text-link" type="button" onClick={()=>{setAuthMode("login");setAuthNotice("");}}>Back to sign in</button>}
+      <div className="signin-safety"><ShieldCheck size={14}/> Secure sign-in protected by Google and Supabase</div>
       <p className="signin-footnote">By continuing, you agree to use the community respectfully and follow its rules.</p>
-    </section>
-  </main>;
+    </section></main>;
 
   return <main className="app-shell">
     <aside className="channel-rail">
