@@ -286,19 +286,7 @@ export default function Home() {
     <div className="login-orb orb-bl" aria-hidden="true"/><div className="login-orb orb-br" aria-hidden="true"/>
     <section className={"login-wrapper signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
       <div className="logo-box" aria-label="Trending Now app logo">
-        <svg width="70" height="70" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="flameDark" x1="15" y1="20" x2="70" y2="85" gradientUnits="userSpaceOnUse"><stop stopColor="#1d7fff"/><stop offset=".45" stopColor="#0b42d6"/><stop offset="1" stopColor="#061f82"/></linearGradient>
-            <linearGradient id="flameMid" x1="35" y1="10" x2="75" y2="75" gradientUnits="userSpaceOnUse"><stop stopColor="#7cd4ff"/><stop offset=".45" stopColor="#1c7dff"/><stop offset="1" stopColor="#0938c7"/></linearGradient>
-            <linearGradient id="flameLight" x1="50" y1="8" x2="85" y2="62" gradientUnits="userSpaceOnUse"><stop stopColor="#fff"/><stop offset=".55" stopColor="#d8ebff"/><stop offset="1" stopColor="#6ab5ff"/></linearGradient>
-            <filter id="flameShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#0a2e9c" floodOpacity=".28"/></filter>
-          </defs>
-          <g filter="url(#flameShadow)">
-            <path d="M22 58C22 42 42 36 49 20C50 36 39 46 37 58C35 70 45 78 49 86C32 82 22 72 22 58Z" fill="url(#flameDark)"/>
-            <path d="M34 64C34 46 56 40 59 19C64 35 54 47 52 60C50 73 63 79 67 83C48 83 34 76 34 64Z" fill="url(#flameMid)" opacity=".95"/>
-            <path d="M50 46C54 30 72 28 76 15C82 30 72 45 69 56C66 67 77 72 81 74C63 74 47 60 50 46Z" fill="url(#flameLight)"/>
-          </g>
-        </svg>
+        <img className="signin-brand-logo" src="/channel-avatar.png" alt="Trending Now" />
       </div>
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
