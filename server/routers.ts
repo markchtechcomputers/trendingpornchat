@@ -3,7 +3,7 @@ import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { savePushSubscription, deletePushSubscription, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
+import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction } from "./db";
@@ -15,6 +15,10 @@ const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
 const COMMUNITY_MESSAGE_PREFIX = "TP_CHAT_MSG_V2:";
 function isCommunityImageMessage(content:string){if(content.startsWith(COMMUNITY_MEDIA_PREFIX))return true;if(!content.startsWith(COMMUNITY_MESSAGE_PREFIX))return false;try{return Array.isArray(JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images)&&JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images.length>0;}catch{return false;}}
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
+async function sendPushSafely(payload: { title: string; body: string; url?: string; tag?: string }, excludeUserId?: number, onlyUserIds?: number[]) {
+  try { await notifyPushSubscribers(payload, excludeUserId, onlyUserIds); }
+  catch (error) { console.warn("[Push] Notification dispatch failed:", error); }
+}
 function isChannelOwner(email?: string | null) {
   const ownerEmail = ENV.initialAdminEmail.trim().toLowerCase();
   return Boolean(ownerEmail && email?.trim().toLowerCase() === ownerEmail);
@@ -67,7 +71,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const result = await createGroupChatMessage(ctx.user.id, input.content);
         if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
-        await notifyPushSubscribers({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message" }, ctx.user.id);
+        await sendPushSafely({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message" }, ctx.user.id);
         return result;
       }),
     deleteGroupMessage: protectedProcedure.input(z.object({ messageId: z.number().int().positive() }))
@@ -116,7 +120,7 @@ export const appRouter = router({
             body = parsed.media?.some(item => item.type === "video") ? "A new clip has been posted." : parsed.text?.trim() || "A new post has been shared.";
           } catch { body = "A new post has been shared."; }
         }
-        await notifyPushSubscribers({ title: "New post on Trending Now", body: body.replace(/https?:\\/\\/\\S+/g, "link").slice(0, 120), url: "/", tag: "trending-post" }, ctx.user.id);
+        await sendPushSafely({ title: "New post on Trending Now", body: body.slice(0, 120), url: "/", tag: "trending-post" }, ctx.user.id);
         return result;
       }),
     editPost: adminProcedure.input(z.object({ postId: z.number().int().positive(), content: z.string().trim().min(1).max(30_000) }))
@@ -157,7 +161,17 @@ export const appRouter = router({
     sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
     respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
     messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
-    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{if(isCommunityImageMessage(input.content)&&ctx.user.role!=="admin")throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community chats."});try{return await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"});}}),
+    sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{
+      if(isCommunityImageMessage(input.content)&&ctx.user.role!=="admin")throw new TRPCError({code:"FORBIDDEN",message:"Only admins can send images in community chats."});
+      let result;
+      try { result = await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content); }
+      catch(e) { throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"}); }
+      try {
+        const recipientId = await getCommunityDirectMessageRecipient(input.friendshipId,ctx.user.id);
+        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:"You have a new private message.",url:"/community",tag:"direct-message-"+input.friendshipId},undefined,[recipientId]);
+      } catch(error) { console.warn("[Push] Private message notification failed:",error); }
+      return result;
+    }),
     channels: protectedProcedure.query(({ctx})=>communityChannels(ctx.user.id)),
     joinChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>joinCommunityChannel(input.channelId,ctx.user.id)),
     leaveChannel: protectedProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({ctx,input})=>leaveCommunityChannel(input.channelId,ctx.user.id)),
