@@ -65,7 +65,7 @@ const PKCE_VERIFIER_KEY = "tp-chat-google-pkce-verifier";
 function base64Url(bytes: Uint8Array) {
   let binary = "";
   bytes.forEach(byte => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 async function createPkcePair() {
