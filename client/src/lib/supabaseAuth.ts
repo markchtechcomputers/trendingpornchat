@@ -227,7 +227,13 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   button.addEventListener("click", () => {
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
-    void signInWithGoogle();
+    void signInWithGoogle().catch(error => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      window.dispatchEvent(new CustomEvent("tp-chat-auth-error", {
+        detail: error instanceof Error ? error.message : "Google sign-in could not start. Please try again."
+      }));
+    });
   });
   container.appendChild(button);
 }
