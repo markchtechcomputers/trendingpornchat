@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { signInWithGoogle, signInWithPassword, signOut, signUp, requestPasswordReset: async (email: string, captchaToken: string) => requestPasswordReset(email, captchaToken), updatePassword } from "@/lib/supabaseAuth";
+import { signInWithGoogle, signInWithPassword, signOut, signUp, requestPasswordReset, updatePassword } from "@/lib/supabaseAuth";
 import { useCallback, useEffect } from "react";
 
 type UseAuthOptions = { redirectOnUnauthenticated?: boolean; redirectPath?: string };
