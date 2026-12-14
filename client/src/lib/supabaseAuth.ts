@@ -247,11 +247,10 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   google.accounts.id.renderButton(container, {
     type: "standard",
     theme: "outline",
-    // Google only shows a returning user's email on large buttons.
-    // Medium keeps the button generic while preserving Google's account chooser.
-    size: "medium",
+    // Use Google's genuine button so a click opens Google's account chooser.
+    size: "large",
     text: "continue_with",
-    shape: "pill",
+    shape: "rectangular",
     logo_alignment: "left",
     width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width || container.parentElement?.getBoundingClientRect().width || 320))),
   });
