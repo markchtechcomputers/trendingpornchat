@@ -248,16 +248,32 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   await prepareGoogleIdentity();
   const google = (window as any).google;
   container.innerHTML = "";
+
+  // GIS renders its button inside an iframe and requires a pixel width.
+  // Establish the mount's full width before measuring so flex/grid sizing
+  // cannot collapse the iframe to its minimum content width.
+  container.style.setProperty("display", "flex", "important");
+  container.style.setProperty("width", "100%", "important");
+  container.style.setProperty("min-width", "0", "important");
+  container.style.setProperty("max-width", "100%", "important");
+  container.style.setProperty("flex", "0 0 100%", "important");
+  container.style.setProperty("align-self", "stretch", "important");
+  const measuredWidth = Math.floor(
+    container.getBoundingClientRect().width ||
+    container.parentElement?.getBoundingClientRect().width ||
+    360
+  );
+  const buttonWidth = Math.max(200, Math.min(400, measuredWidth));
+
   google.accounts.id.renderButton(container, {
-    // Google's official full-width button, matching the supplied login design.
-    // Explicit account selection remains enabled; no account is auto-selected.
+    // GIS requires an explicit pixel width for its iframe button.
     type: "standard",
     theme: "outline",
     size: "large",
     text: "continue_with",
     shape: "rectangular",
     logo_alignment: "left",
-    width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width || 360))),
+    width: buttonWidth,
   });
 }
 
