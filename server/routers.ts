@@ -47,7 +47,16 @@ export const appRouter = router({
   }),
   push: router({
     publicKey: publicProcedure.query(() => ({ publicKey: ENV.pushVapidPublicKey })),
-    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048).refine(isValidPushEndpoint, "Unsupported browser push endpoint."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
+    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048).superRefine((value, ctx) => {
+        if (!isValidPushEndpoint(value)) {
+          let hostname = "invalid";
+          try { hostname = new URL(value).hostname.toLowerCase(); } catch {}
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Unsupported browser push endpoint host: ${hostname}`,
+          });
+        }
+      }), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
       .mutation(({ ctx, input }) => savePushSubscription(ctx.user.id, input.subscription)),
     unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().url().max(2048) }))
       .mutation(({ ctx, input }) => deletePushSubscription(ctx.user.id, input.endpoint)),
