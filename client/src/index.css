@@ -1375,3 +1375,53 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
     height:60px!important;min-height:60px!important;
   }
 }
+
+
+/* Flatten the sign-in layout: keep the white page as the only surface.
+   The login content sits directly on that page instead of inside a second card. */
+.signin-screen-glass{
+  min-height:100svh!important;
+  min-height:100dvh!important;
+  width:100%!important;
+  padding:32px 20px!important;
+  background:#fff!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow-y:auto!important;
+}
+.signin-screen-glass .login-orb{display:none!important}
+.signin-screen-glass .login-wrapper{
+  position:relative!important;
+  z-index:1!important;
+  width:100%!important;
+  max-width:420px!important;
+  margin:auto!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+}
+.signin-screen-glass .logo-box{
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+.signin-screen-glass .signin-description{
+  color:#64748b!important;
+}
+.signin-screen-glass .login-google-area{
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+@media(max-width:520px){
+  .signin-screen-glass{padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom))!important}
+  .signin-screen-glass .login-wrapper{max-width:420px!important;padding:0!important}
+}
+@media(max-height:680px){
+  .signin-screen-glass{align-items:flex-start!important}
+  .signin-screen-glass .login-wrapper{margin:auto!important}
+}
