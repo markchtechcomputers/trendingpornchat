@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { mountGoogleSignInButton } from "@/lib/supabaseAuth";
-import { useTheme } from "@/contexts/ThemeContext";
+import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users } from "lucide-react";
 
@@ -59,7 +59,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
 
 export default function Home() {
   const auth = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, backgroundTheme, setBackgroundTheme } = useTheme();
   const signedIn = Boolean(auth.user);
   const isAdmin = auth.user?.role === "admin";
   const [modal, setModal] = useState<"share" | "admin" | "report" | "settings" | null>(null);
@@ -330,7 +330,17 @@ export default function Home() {
             <Button className="modal-primary" disabled={saveProfile.isPending || profileName.trim().length < 2 || profileName.trim() === (auth.user?.name || "").trim()}><Check size={15} /> {saveProfile.isPending ? "Saving…" : "Save profile"}</Button>
           </form>
         </section>
-        <section className="settings-section">
+                <section className="settings-section appearance-section">
+          <div className="settings-section-heading"><div><strong>Background themes</strong><p>Choose a look for your app. Your choice is saved on this device.</p></div><span className="settings-section-icon"><Sun size={17} /></span></div>
+          <div className="background-theme-grid" role="group" aria-label="Choose background theme">
+            {BACKGROUND_THEMES.map(option => <button type="button" key={option.id} className={backgroundTheme === option.id ? "background-theme-option selected" : "background-theme-option"} onClick={() => setBackgroundTheme(option.id)} aria-pressed={backgroundTheme === option.id}>
+              <span className="background-theme-swatch" style={{ background: `linear-gradient(135deg, ${option.colors[0]}, ${option.colors[1]})` }}><i /><i /><i /></span>
+              <strong>{option.name}</strong>{backgroundTheme === option.id && <Check size={14} />}
+            </button>)}
+          </div>
+          <div className="appearance-mode-row"><span><strong>Light / dark mode</strong><small>Switch the overall interface brightness.</small></span><button type="button" className="outline-button" onClick={toggleTheme}>{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}{theme === "dark" ? "Light mode" : "Dark mode"}</button></div>
+        </section>
+<section className="settings-section">
           <div className="settings-section-heading"><div><strong>Channel & sharing</strong><p>Invite people or manage the community channel.</p></div><span className="settings-section-icon"><Link2 size={17} /></span></div>
           <div className="settings-action-list">
             <button onClick={openShare}><Link2 size={16} /><span><strong>Share channel</strong><small>Copy your invite link or show the QR code.</small></span><MoreHorizontal size={16} /></button>
