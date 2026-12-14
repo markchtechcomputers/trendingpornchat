@@ -714,3 +714,48 @@ html.dark[data-background-theme] .cm-chat-head,
 html.dark[data-background-theme] .cm-compose{background:#192923!important}
 
 @media(max-width:520px){.background-theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.background-theme-option{padding:6px}.background-theme-swatch{height:36px}}
+
+
+/* Refined sign-in experience */
+.signin-screen{
+  isolation:isolate;min-height:100svh;min-height:100dvh;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 0%,#164b43 0%,#102b2b 42%,#0b171b 100%);
+}
+.signin-screen:before,.signin-screen:after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none;filter:blur(1px);}
+.signin-screen:before{width:430px;height:430px;left:-220px;bottom:-230px;background:radial-gradient(circle,#19b99424,transparent 70%);}
+.signin-screen:after{width:520px;height:520px;right:-290px;top:-260px;background:radial-gradient(circle,#38d7b51c,transparent 70%);}
+.signin-card{
+  width:min(100%,560px);padding:clamp(28px,5vw,48px);border:1px solid #ffffff17;border-radius:30px;
+  background:linear-gradient(145deg,#142d2deF,#102222f5);box-shadow:0 32px 100px #020c0d70, inset 0 1px #ffffff0b;
+  text-align:center;position:relative;backdrop-filter:blur(18px);
+}
+.signin-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 34px;text-align:left;}
+.signin-channel-icon{width:48px;height:48px;object-fit:cover;border-radius:15px;box-shadow:0 0 0 4px #ffffff0a,0 8px 24px #0003;}
+.signin-brand-copy{display:flex;flex-direction:column;gap:4px;}
+.signin-brand-copy strong{font:800 12px Manrope,sans-serif;letter-spacing:.16em;color:#f2fbf7;}
+.signin-brand-copy span{font-size:8px;letter-spacing:.18em;color:#77968d;}
+.signin-kicker{justify-content:center;margin-bottom:14px;color:#8ddac4;font-size:9px;}
+.signin-card h1{font-size:clamp(38px,7vw,54px);line-height:1.04;letter-spacing:-.065em;margin:0 0 17px;}
+.signin-card h1 em{color:#35d6b2;}
+.signin-card>p{max-width:420px;margin:0 auto;color:#a8bdb6;font-size:14px;line-height:1.8;}
+.signin-benefits{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:25px 0 29px;}
+.signin-benefits span{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #ffffff12;border-radius:999px;background:#ffffff08;color:#c0d4cd;font-size:10px;font-weight:600;}
+.signin-benefits svg{color:#4ad7b5;}
+.signin-action{padding:17px;border:1px solid #ffffff17;border-radius:17px;background:#ffffff08;text-align:left;}
+.signin-action-label{display:block;margin:0 0 11px 3px;color:#89a69d;font-size:8px;font-weight:800;letter-spacing:.16em;}
+.google-signin-wrap{padding:4px;border:1px solid #ffffff20;border-radius:12px;background:#fff;overflow:hidden;}
+.google-signin-mount{min-height:48px;margin:0;justify-content:center;}
+.google-signin-mount iframe{max-width:100%;}
+.signin-safety{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:20px;color:#8da99f;font-size:10px;}
+.signin-safety svg{color:#46d5b3;}
+.signin-footnote{max-width:390px!important;margin:13px auto 0!important;color:#71877f!important;font-size:9px!important;line-height:1.6!important;}
+@media(max-width:520px){
+ .signin-screen{padding:max(18px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom));}
+ .signin-card{width:100%;padding:29px 20px 25px;border-radius:23px;}
+ .signin-brand{margin-bottom:28px;}
+ .signin-card h1{font-size:clamp(36px,10vw,45px);}
+ .signin-card>p{font-size:13px;}
+ .signin-benefits{gap:7px;margin:21px 0 24px;}
+ .signin-benefits span{font-size:9px;padding:8px 9px;}
+ .signin-action{padding:12px;}
+}
