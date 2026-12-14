@@ -167,6 +167,14 @@ let googleIdentityReady: Promise<void> | null = null;
 let googleSignInResolve: (() => void) | null = null;
 let googleSignInReject: ((error: Error) => void) | null = null;
 
+async function createGoogleNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const raw = btoa(String.fromCharCode(...bytes));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hashed = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return { raw, hashed };
+}
+
 async function prepareGoogleIdentity() {
   if (googleIdentityReady) return googleIdentityReady;
   googleIdentityReady = (async () => {
@@ -189,29 +197,19 @@ async function prepareGoogleIdentity() {
       });
     }
     if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
+    // Supabase hashes the raw nonce before comparing it with the Google token claim.
+    // Google must receive the SHA-256 hash; Supabase must receive the original raw value.
+    const nonce = await createGoogleNonce();
     w.google.accounts.id.initialize({
       client_id: config.clientId,
+      nonce: nonce.hashed,
       callback: async (response: { credential?: string }) => {
         try {
           if (!response.credential) throw new Error("Google did not return an identity token.");
-          // Google may include a nonce claim in its ID token. Supabase requires
-          // the same nonce to be supplied alongside that token; omitting it
-          // causes a nonce mismatch validation error.
-          let nonce: string | undefined;
-          try {
-            const encodedPayload = response.credential.split(".")[1];
-            if (encodedPayload) {
-              const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
-              const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
-              if (typeof payload.nonce === "string" && payload.nonce) nonce = payload.nonce;
-            }
-          } catch {
-            // Supabase will validate the original ID token if it has no nonce claim.
-          }
           const data = await request("token?grant_type=id_token", {
             provider: "google",
             id_token: response.credential,
-            ...(nonce ? { nonce } : {}),
+            nonce: nonce.raw,
           });
           save(normalize(data));
           googleSignInResolve?.();
@@ -222,11 +220,12 @@ async function prepareGoogleIdentity() {
         } finally {
           googleSignInResolve = null;
           googleSignInReject = null;
+          // Prepare a fresh one-time nonce for the next sign-in attempt.
+          googleIdentityReady = null;
+          void prepareGoogleIdentity().catch(error => console.warn("[Google sign-in] Could not refresh nonce:", error));
         }
       },
       ux_mode: "popup",
-      // Always require an explicit account choice. Do not enable the FedCM
-      // button's returning-user auto-select behavior.
       auto_select: false,
       use_fedcm_for_button: false,
       button_auto_select: false,
@@ -237,7 +236,6 @@ async function prepareGoogleIdentity() {
   });
   return googleIdentityReady;
 }
-
 // Mount Google's official button so the browser receives a genuine Google sign-in
 // interaction. The One Tap prompt is not a reliable replacement for a clicked button.
 export async function mountGoogleSignInButton(container: HTMLElement) {
