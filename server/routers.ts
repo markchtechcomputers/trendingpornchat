@@ -3,11 +3,12 @@ import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
+import { savePushSubscription, deletePushSubscription, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction } from "./db";
 import { z } from "zod";
+import { notifyPushSubscribers } from "./push";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -40,6 +41,13 @@ export const appRouter = router({
       return { success: true } as const;
     }),
   }),
+  push: router({
+    publicKey: publicProcedure.query(() => ({ publicKey: ENV.pushVapidPublicKey })),
+    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
+      .mutation(({ ctx, input }) => savePushSubscription(ctx.user.id, input.subscription)),
+    unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().url().max(2048) }))
+      .mutation(({ ctx, input }) => deletePushSubscription(ctx.user.id, input.endpoint)),
+  }),
   channel: router({
     settings: protectedProcedure.query(() => ensureChannelSettings()),
     ownerStatus: protectedProcedure.query(({ ctx }) => ({ isOwner: isChannelOwner(ctx.user.email) })),
@@ -59,6 +67,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const result = await createGroupChatMessage(ctx.user.id, input.content);
         if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
+        await notifyPushSubscribers({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message" }, ctx.user.id);
         return result;
       }),
     deleteGroupMessage: protectedProcedure.input(z.object({ messageId: z.number().int().positive() }))
@@ -98,7 +107,18 @@ export const appRouter = router({
         return { url: uploaded.url, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
-      .mutation(({ ctx, input }) => createChannelPost(ctx.user.id, input.content)),
+      .mutation(async ({ ctx, input }) => {
+        const result = await createChannelPost(ctx.user.id, input.content);
+        let body = input.content;
+        if (input.content.startsWith("TP_MEDIA_V1:")) {
+          try {
+            const parsed = JSON.parse(input.content.slice("TP_MEDIA_V1:".length)) as { text?: string; media?: Array<{ type?: string }> };
+            body = parsed.media?.some(item => item.type === "video") ? "A new clip has been posted." : parsed.text?.trim() || "A new post has been shared.";
+          } catch { body = "A new post has been shared."; }
+        }
+        await notifyPushSubscribers({ title: "New post on Trending Now", body: body.replace(/https?:\\/\\/\\S+/g, "link").slice(0, 120), url: "/", tag: "trending-post" }, ctx.user.id);
+        return result;
+      }),
     editPost: adminProcedure.input(z.object({ postId: z.number().int().positive(), content: z.string().trim().min(1).max(30_000) }))
       .mutation(async ({ input }) => {
         const result = await editChannelPost(input.postId, input.content);
