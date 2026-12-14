@@ -123,7 +123,7 @@ export default function Home() {
     event.preventDefault();setAuthNotice("");setAuthBusy(true);
     try{
       if(authMode!=="recovery"&&!authEmail.trim())throw new Error("Enter your email address.");
-      const captchaToken=turnstileWidgetRef.current?.getResponse()||"";
+      const captchaToken=turnstileWidgetRef.current?.getResponse()||authCaptchaToken||"";
       if(!captchaToken)throw new Error("Complete the security check before continuing.");
       if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword,captchaToken);turnstileWidgetRef.current?.reset();toast.success("Welcome back!");}
       else if(authMode==="signup"){
@@ -289,7 +289,7 @@ export default function Home() {
         {authMode!=="forgot"&&<label className="auth-field"><span>{authMode==="recovery"?"New password":"Password"}</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="auth-password-toggle" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword?"Hide password":"Show password"}>{showAuthPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>}
         {(authMode==="signup"||authMode==="recovery")&&<label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Enter your password again"/></span></label>}
         {authMode!=="recovery"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
-        <button className="auth-submit" type="submit" disabled={authBusy||(authMode!=="recovery"&&!authCaptchaToken)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
+        <button className="auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
       </form>
       {authMode==="login"&&<button className="auth-text-link auth-forgot-link" type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button>}
       {authMode!=="recovery"&&<div className="auth-mode-switch">{authMode==="signup"?"Already have an account?":"New to Trending Now?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></div>}
