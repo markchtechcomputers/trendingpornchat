@@ -168,7 +168,7 @@ export const appRouter = router({
       catch(e) { throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"}); }
       try {
         const recipientId = await getCommunityDirectMessageRecipient(input.friendshipId,ctx.user.id);
-        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:"You have a new private message.",url:"/community",tag:"direct-message-"+input.friendshipId+"-"+Date.now()},undefined,[recipientId]);
+        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:(ctx.user.name||"Someone")+": "+(input.content.startsWith(COMMUNITY_MESSAGE_PREFIX)?(()=>{try{return JSON.parse(input.content.slice(COMMUNITY_MESSAGE_PREFIX.length)).caption||"You have a new private message.";}catch{return "You have a new private message.";}})():input.content).slice(0,100),url:"/community?friendship="+input.friendshipId,tag:"direct-message-"+input.friendshipId+"-"+Date.now()},undefined,[recipientId]);
       } catch(error) { console.warn("[Push] Private message notification failed:",error); }
       return result;
     }),
@@ -182,8 +182,8 @@ export const appRouter = router({
       try {
         const memberIds = await getCommunityChannelMemberIds(input.channelId);
         const media = input.content.startsWith(COMMUNITY_MEDIA_PREFIX) || input.content.startsWith(COMMUNITY_MESSAGE_PREFIX);
-        const body = media ? "A new message or clip was shared in a channel." : (ctx.user.name || "Someone") + ": " + input.content.slice(0,100);
-        await sendPushSafely({title:"New update in a channel",body,url:"/community",tag:"community-channel-"+input.channelId+"-"+Date.now()},ctx.user.id,memberIds);
+        let preview = input.content; if (input.content.startsWith(COMMUNITY_MESSAGE_PREFIX)) { try { preview = JSON.parse(input.content.slice(COMMUNITY_MESSAGE_PREFIX.length)).caption || "A new message or clip was shared."; } catch { preview = "A new message or clip was shared."; } } const body = media && !preview.trim() ? "A new message or clip was shared in a channel." : (ctx.user.name || "Someone") + ": " + preview.slice(0,100);
+        await sendPushSafely({title:"New update in a channel",body,url:"/community?channel="+input.channelId,tag:"community-channel-"+input.channelId+"-"+Date.now()},ctx.user.id,memberIds);
       } catch(error) { console.warn("[Push] Channel notification failed:",error); }
       return result;
     }),
