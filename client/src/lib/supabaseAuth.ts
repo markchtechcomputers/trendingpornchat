@@ -194,7 +194,25 @@ async function prepareGoogleIdentity() {
       callback: async (response: { credential?: string }) => {
         try {
           if (!response.credential) throw new Error("Google did not return an identity token.");
-          const data = await request("token?grant_type=id_token", { provider: "google", id_token: response.credential });
+          // Google may include a nonce claim in its ID token. Supabase requires
+          // the same nonce to be supplied alongside that token; omitting it
+          // causes a nonce mismatch validation error.
+          let nonce: string | undefined;
+          try {
+            const encodedPayload = response.credential.split(".")[1];
+            if (encodedPayload) {
+              const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
+              const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+              if (typeof payload.nonce === "string" && payload.nonce) nonce = payload.nonce;
+            }
+          } catch {
+            // Supabase will validate the original ID token if it has no nonce claim.
+          }
+          const data = await request("token?grant_type=id_token", {
+            provider: "google",
+            id_token: response.credential,
+            ...(nonce ? { nonce } : {}),
+          });
           save(normalize(data));
           googleSignInResolve?.();
         } catch (error) {
