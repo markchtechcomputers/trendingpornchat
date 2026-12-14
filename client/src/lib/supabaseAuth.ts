@@ -275,6 +275,17 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
     logo_alignment: "left",
     width: buttonWidth,
   });
+
+  // GIS creates its own iframe. Keep its actual rendered width aligned with
+  // the measured card width rather than allowing legacy CSS to shrink it.
+  const googleFrame = container.querySelector("iframe");
+  if (googleFrame) {
+    googleFrame.style.setProperty("display", "block", "important");
+    googleFrame.style.setProperty("width", `${buttonWidth}px`, "important");
+    googleFrame.style.setProperty("max-width", "100%", "important");
+    googleFrame.style.setProperty("height", "44px", "important");
+    googleFrame.style.setProperty("border", "0", "important");
+  }
 }
 
 // Warm up Google's library and fetch the public client ID as soon as this module loads.
