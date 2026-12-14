@@ -1861,3 +1861,73 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .trending-login-page .heading { font-size: 27px !important; }
   .trending-login-page .login-google-button { font-size: 14px !important; }
 }
+
+/* Final correction: use the page's white background as the only surface.
+   The login content itself must not create a second white card/panel. */
+.trending-login-page.signin-screen-glass {
+  background: #ffffff !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+.trending-login-page.signin-screen-glass .signin-card-auth,
+.trending-login-page.signin-screen-glass .login-wrapper {
+  width: 100% !important;
+  max-width: 420px !important;
+  margin: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+.trending-login-page.signin-screen-glass .login-google-button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  flex: 0 0 54px !important;
+  padding: 0 14px !important;
+  white-space: nowrap !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.trending-login-page.signin-screen-glass .login-google-button svg {
+  display: block !important;
+  width: 20px !important;
+  height: 20px !important;
+  flex: 0 0 20px !important;
+  position: static !important;
+}
+.trending-login-page.signin-screen-glass .login-google-button span {
+  display: inline !important;
+  white-space: nowrap !important;
+  color: #1e293b !important;
+  font: 600 15px "Plus Jakarta Sans", sans-serif !important;
+}
+.trending-login-page.signin-screen-glass .email-login-choice {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  box-shadow: none !important;
+}
+@media (max-width: 480px) {
+  .trending-login-page.signin-screen-glass .signin-card-auth,
+  .trending-login-page.signin-screen-glass .login-wrapper {
+    padding: 0 !important;
+  }
+}
