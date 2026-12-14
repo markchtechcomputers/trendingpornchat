@@ -772,6 +772,18 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .auth-submit{height:49px;border:0;border-radius:12px;background:#35d2ae;color:#092a25;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 8px 25px #1bc49b24;transition:transform .18s,background .18s;}
 .auth-submit:hover{background:#62e0c2;transform:translateY(-1px);}
 .auth-submit:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+.auth-submit:has(.auth-loading-spinner) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+}
+.auth-loading-spinner {
+  display: inline-block; width: 17px; height: 17px; flex: 0 0 17px;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: auth-ring-spin .7s linear infinite;
+}
+@keyframes auth-ring-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-loading-spinner { animation-duration: 1.8s; }
+}
 .auth-text-link,.auth-mode-switch button{border:0;background:none;color:#49d8b5;font-size:11px;font-weight:700;cursor:pointer;}
 .auth-forgot-link{display:block;margin:12px 0 0 auto;}
 .auth-mode-switch{margin-top:18px;color:#8ea69e;text-align:center;font-size:11px;}
