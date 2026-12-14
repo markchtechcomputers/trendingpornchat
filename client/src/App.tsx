@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -8,29 +9,43 @@ import Home from "./pages/Home";
 import Community from "./pages/Community";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
 
-// NOTE: About pages
-// - When the app has many pages, lazy-load them instead of importing each one above:
-//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
-// - A page imported above is fetched on every load, and Preview requests each source file
-//   separately, so the number of requests grows with the number of pages
+// Keep a same-page history entry available so browser Back from the app's
+// landing page does not immediately leave/close an installed PWA or tab.
+function BrowserBackGuard() {
+  useEffect(() => {
+    const marker = "__trendingNowBackGuard";
+    const addGuardEntry = () => {
+      window.history.pushState({ [marker]: true }, "", window.location.href);
+    };
+
+    // Add one entry behind the app's first route.
+    addGuardEntry();
+
+    const handlePopState = () => {
+      // Let Wouter handle normal in-app navigation (for example Community -> Broadcast).
+      // Only restore the guard when Back has reached the Broadcast landing route.
+      if (window.location.pathname === "/") {
+        addGuardEntry();
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  return null;
+}
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/community"} component={Community} />
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
       <Route component={NotFound} />
     </Switch>
   );
 }
-
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
   return (
@@ -38,6 +53,7 @@ function App() {
       <ThemeProvider defaultTheme="light" switchable>
         <TooltipProvider>
           <Toaster />
+          <BrowserBackGuard />
           <PWAInstallPrompt />
           <Router />
         </TooltipProvider>
