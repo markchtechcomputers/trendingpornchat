@@ -213,10 +213,11 @@ async function prepareGoogleIdentity() {
             id_token: response.credential,
             ...(nonce ? { nonce } : {}),
           });
-          // Persist the session first, then reload the channel entry route so the
-          // auth query and all protected feed queries start from a clean session.
+          // Save the session and let the auth-change listener refresh the
+          // current user query. Avoid navigating the parent while Google is
+          // finishing its popup callback; that can make the Google window flash
+          // and close before its flow completes.
           save(normalize(data));
-          window.location.replace("/");
           googleSignInResolve?.();
         } catch (error) {
           const message = error instanceof Error ? error.message : "Google sign-in failed.";
