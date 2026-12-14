@@ -759,3 +759,27 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
  .signin-benefits span{font-size:9px;padding:8px 9px;}
  .signin-action{padding:12px;}
 }
+
+/* Email/password authentication and account recovery */
+.signin-card-auth{width:min(100%,500px);padding:clamp(25px,4vw,40px);}
+.email-auth-form{display:grid;gap:13px;margin:24px 0 0;text-align:left;}
+.auth-field{display:grid;gap:7px;color:#c2d3ce;font-size:11px;font-weight:700;}
+.auth-input-wrap{height:49px;display:flex;align-items:center;gap:10px;padding:0 13px;border:1px solid #ffffff20;border-radius:12px;background:#091a1b80;color:#7fa79b;transition:border-color .18s,box-shadow .18s;}
+.auth-input-wrap:focus-within{border-color:#35cda9;box-shadow:0 0 0 3px #35cda91c;}
+.auth-input-wrap input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f4faf7;font:500 13px Manrope,ui-sans-serif,sans-serif;}
+.auth-input-wrap input::placeholder{color:#6f8880;}
+.auth-password-toggle{display:grid;place-items:center;flex:none;border:0;background:none;color:#9ab2aa;cursor:pointer;padding:5px;}
+.auth-submit{height:49px;border:0;border-radius:12px;background:#35d2ae;color:#092a25;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 8px 25px #1bc49b24;transition:transform .18s,background .18s;}
+.auth-submit:hover{background:#62e0c2;transform:translateY(-1px);}
+.auth-submit:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+.auth-text-link,.auth-mode-switch button{border:0;background:none;color:#49d8b5;font-size:11px;font-weight:700;cursor:pointer;}
+.auth-forgot-link{display:block;margin:12px 0 0 auto;}
+.auth-mode-switch{margin-top:18px;color:#8ea69e;text-align:center;font-size:11px;}
+.auth-mode-switch button{padding:0 0 0 4px;}
+.auth-or{display:flex;align-items:center;gap:12px;margin:22px 0 15px;color:#6e8980;font-size:9px;font-weight:800;letter-spacing:.15em;}
+.auth-or span{height:1px;flex:1;background:#ffffff17;}
+.auth-captcha{display:grid;gap:7px;color:#b7cbc3;font-size:10px;font-weight:700;}
+.auth-captcha>div{min-height:65px;display:flex;justify-content:center;overflow:hidden;}
+.auth-notice{margin:16px 0 0;padding:12px 14px;border:1px solid #35d2ae40;border-radius:11px;background:#35d2ae12;color:#b8eadb;font-size:11px;line-height:1.6;text-align:left;}
+.signin-card-auth .signin-action{margin-top:0;}
+@media(max-width:520px){.signin-card-auth{padding:25px 18px 23px;}.email-auth-form{margin-top:20px;}.auth-input-wrap{height:47px;}}
