@@ -1352,3 +1352,26 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .signin-screen-glass .google-signin-mount{height:58px!important;min-height:58px!important}
   .signin-screen-glass .google-signin-mount iframe{transform:scale(1.12)!important}
 }
+
+
+/* Center the complete Google button and prevent its label from being clipped */
+.signin-screen-glass .login-google-area{
+  width:100%!important;height:64px!important;min-height:64px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:0!important;overflow:visible!important;
+}
+.signin-screen-glass .google-signin-mount{
+  width:100%!important;height:64px!important;min-height:64px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:0!important;overflow:visible!important;
+}
+.signin-screen-glass .google-signin-mount iframe{
+  display:block!important;max-width:100%!important;
+  transform:none!important;transform-origin:center!important;
+}
+@media(max-width:520px){
+  .signin-screen-glass .login-google-area,
+  .signin-screen-glass .google-signin-mount{
+    height:60px!important;min-height:60px!important;
+  }
+}
