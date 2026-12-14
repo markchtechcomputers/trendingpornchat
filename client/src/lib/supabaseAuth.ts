@@ -207,7 +207,11 @@ async function prepareGoogleIdentity() {
         }
       },
       ux_mode: "popup",
+      // Always require an explicit account choice. Do not enable the FedCM
+      // button's returning-user auto-select behavior.
       auto_select: false,
+      use_fedcm_for_button: false,
+      button_auto_select: false,
     });
   })().catch(error => {
     googleIdentityReady = null;
@@ -225,7 +229,9 @@ export async function mountGoogleSignInButton(container: HTMLElement) {
   google.accounts.id.renderButton(container, {
     type: "standard",
     theme: "outline",
-    size: "large",
+    // Google only shows a returning user's email on large buttons.
+    // Medium keeps the button generic while preserving Google's account chooser.
+    size: "medium",
     text: "continue_with",
     shape: "pill",
     logo_alignment: "left",
