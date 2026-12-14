@@ -1008,3 +1008,6 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .signin-screen-glass .login-forgot-row button{border:0;background:none;padding:0;color:#1452e0;font:700 14px "Plus Jakarta Sans",sans-serif;cursor:pointer}
 .signin-screen-glass .login-forgot-row button:hover{text-decoration:underline}
 .signin-screen-glass .login-choice .email-auth-form{margin-top:2px}
+
+/* Reuse the existing site/PWA brand icon on the sign-in screen */
+.signin-screen-glass .signin-brand-logo{display:block;width:78px;height:78px;max-width:78px;max-height:78px;object-fit:contain;border-radius:18px;filter:drop-shadow(0 5px 9px rgba(30,64,175,.12))}
