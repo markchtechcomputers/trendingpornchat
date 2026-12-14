@@ -101,12 +101,12 @@ async function sendOne(subscription: StoredPushSubscription, payload: PushPayloa
   return response.status;
 }
 
-export async function notifyPushSubscribers(payload: PushPayload, excludeUserId?: number) {
+export async function notifyPushSubscribers(payload: PushPayload, excludeUserId?: number, onlyUserIds?: number[]) {
   if (!ENV.pushVapidPublicKey || !ENV.pushVapidPrivateKey) {
     console.warn("[Push] VAPID keys are not configured; notifications are disabled.");
     return;
   }
-  const subscriptions = await getPushSubscriptions();
+  const subscriptions = await getPushSubscriptions(onlyUserIds);
   const targets = subscriptions.filter(item => item.userId !== excludeUserId);
   await Promise.allSettled(targets.map(async ({ userId, subscription }) => {
     try {
