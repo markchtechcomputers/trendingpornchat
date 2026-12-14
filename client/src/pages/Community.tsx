@@ -23,7 +23,7 @@ async function prepareChatFile(file:File):Promise<File>{
     const context=canvas.getContext("2d");if(!context)throw new Error("Photo processing is unavailable.");
     context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
     const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Photo compression failed.")),"image/jpeg",0.82));
-    return new File([blob],file.name.replace(/\\.[^.]+$/,"")+".jpg",{type:"image/jpeg",lastModified:Date.now()});
+    return new File([blob],file.name.slice(0,file.name.lastIndexOf("."))+".jpg",{type:"image/jpeg",lastModified:Date.now()});
    }
   }catch{if(!["image/jpeg","image/png","image/webp","image/gif"].includes(mime))throw new Error("This phone photo format is not supported by your browser. Please choose JPG or PNG.");}
   if(["image/jpeg","image/png","image/webp","image/gif"].includes(mime))return file;
