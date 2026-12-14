@@ -174,6 +174,13 @@ export function signInWithGoogle(): void {
   const authorizeUrl = new URL(`${url}/auth/v1/authorize`);
   authorizeUrl.searchParams.set("provider", "google");
   authorizeUrl.searchParams.set("redirect_to", window.location.origin + "/");
+
+  // Always show Google's account chooser instead of silently reusing the
+  // browser's currently selected Google account.
+  authorizeUrl.searchParams.set("prompt", "select_account");
+
+  // Keep the OAuth flow in this tab. A direct navigation is not subject to
+  // popup-blocker timing and Supabase handles the secure provider callback.
   window.location.assign(authorizeUrl.toString());
 }
 
