@@ -1320,3 +1320,35 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
     min-height:50px!important;
   }
 }
+
+
+/* Enlarge the Google control itself, not just its empty wrapper */
+.signin-screen-glass .login-google-area{
+  width:100%!important;
+  height:64px!important;
+  min-height:64px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:visible!important;
+}
+.signin-screen-glass .google-signin-mount{
+  width:100%!important;
+  height:60px!important;
+  min-height:60px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:visible!important;
+}
+.signin-screen-glass .google-signin-mount iframe{
+  width:100%!important;
+  max-width:100%!important;
+  transform:scale(1.16)!important;
+  transform-origin:center center!important;
+}
+@media(max-width:520px){
+  .signin-screen-glass .login-google-area{height:62px!important;min-height:62px!important}
+  .signin-screen-glass .google-signin-mount{height:58px!important;min-height:58px!important}
+  .signin-screen-glass .google-signin-mount iframe{transform:scale(1.12)!important}
+}
