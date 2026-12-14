@@ -71,7 +71,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const result = await createGroupChatMessage(ctx.user.id, input.content);
         if (!result.success) throw new TRPCError({ code: "FORBIDDEN", message: "The group chat is currently closed." });
-        await sendPushSafely({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message" }, ctx.user.id);
+        await sendPushSafely({ title: "New group message", body: (ctx.user.name || "Someone") + ": " + input.content.slice(0, 110), url: "/community", tag: "group-message-" + Date.now() }, ctx.user.id);
         return result;
       }),
     deleteGroupMessage: protectedProcedure.input(z.object({ messageId: z.number().int().positive() }))
@@ -120,7 +120,7 @@ export const appRouter = router({
             body = parsed.media?.some(item => item.type === "video") ? "A new clip has been posted." : parsed.text?.trim() || "A new post has been shared.";
           } catch { body = "A new post has been shared."; }
         }
-        await sendPushSafely({ title: "New post on Trending Now", body: body.slice(0, 120), url: "/", tag: "trending-post" }, ctx.user.id);
+        await sendPushSafely({ title: "New post on Trending Now", body: body.slice(0, 120), url: "/", tag: "trending-post-" + Date.now() }, ctx.user.id);
         return result;
       }),
     editPost: adminProcedure.input(z.object({ postId: z.number().int().positive(), content: z.string().trim().min(1).max(30_000) }))
@@ -168,7 +168,7 @@ export const appRouter = router({
       catch(e) { throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not send message"}); }
       try {
         const recipientId = await getCommunityDirectMessageRecipient(input.friendshipId,ctx.user.id);
-        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:"You have a new private message.",url:"/community",tag:"direct-message-"+input.friendshipId},undefined,[recipientId]);
+        await sendPushSafely({title:"New message from "+(ctx.user.name||"Someone"),body:"You have a new private message.",url:"/community",tag:"direct-message-"+input.friendshipId+"-"+Date.now()},undefined,[recipientId]);
       } catch(error) { console.warn("[Push] Private message notification failed:",error); }
       return result;
     }),
@@ -183,7 +183,7 @@ export const appRouter = router({
         const memberIds = await getCommunityChannelMemberIds(input.channelId);
         const media = input.content.startsWith(COMMUNITY_MEDIA_PREFIX) || input.content.startsWith(COMMUNITY_MESSAGE_PREFIX);
         const body = media ? "A new message or clip was shared in a channel." : (ctx.user.name || "Someone") + ": " + input.content.slice(0,100);
-        await sendPushSafely({title:"New update in a channel",body,url:"/community",tag:"community-channel-"+input.channelId},ctx.user.id,memberIds);
+        await sendPushSafely({title:"New update in a channel",body,url:"/community",tag:"community-channel-"+input.channelId+"-"+Date.now()},ctx.user.id,memberIds);
       } catch(error) { console.warn("[Push] Channel notification failed:",error); }
       return result;
     }),
