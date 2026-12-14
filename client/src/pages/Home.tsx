@@ -238,11 +238,30 @@ export default function Home() {
 
   if (auth.loading) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
-  if (!signedIn) return <main className="signin-screen"><section className="signin-card">
-    <div className="signin-kicker"><Icon className="signin-channel-icon" /><span className="signal-dot" /> TRENDING NOW</div><h1>Your feed,<br /><em>without the noise.</em></h1>
-    <p>Sign in to follow the single broadcast channel. Follow broadcasts and join the group chat when an admin opens it.</p>
-    <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
-  </section></main>;
+  if (!signedIn) return <main className="signin-screen">
+    <div className="signin-orbit orbit-one" aria-hidden="true" />
+    <div className="signin-orbit orbit-two" aria-hidden="true" />
+    <section className="signin-card" aria-labelledby="signin-title">
+      <div className="signin-brand">
+        <Icon className="signin-channel-icon" />
+        <div className="signin-brand-copy"><strong>TRENDING NOW</strong><span>THE COMMUNITY CHANNEL</span></div>
+      </div>
+      <div className="signin-kicker"><span className="signal-dot" /> YOUR SPACE, YOUR PEOPLE</div>
+      <h1 id="signin-title">Your feed.<br /><em>Your community.</em></h1>
+      <p>Follow the latest broadcasts, share reactions and join the conversation when the group chat is open.</p>
+      <div className="signin-benefits" aria-label="What you can do">
+        <span><Radio size={14} /> Live broadcasts</span>
+        <span><MessageCircle size={14} /> Group conversations</span>
+        <span><Users size={14} /> Community</span>
+      </div>
+      <div className="signin-action">
+        <span className="signin-action-label">CONTINUE WITH YOUR GOOGLE ACCOUNT</span>
+        <div className="google-signin-wrap"><div className="google-signin-mount" ref={googleButtonRef} aria-label="Continue with Google" /></div>
+      </div>
+      <div className="signin-safety"><ShieldCheck size={14} /> Secure sign-in powered by Google</div>
+      <p className="signin-footnote">By continuing, you agree to use the community respectfully and follow its rules.</p>
+    </section>
+  </main>;
 
   return <main className="app-shell">
     <aside className="channel-rail">
