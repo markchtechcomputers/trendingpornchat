@@ -783,3 +783,56 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .auth-notice{margin:16px 0 0;padding:12px 14px;border:1px solid #35d2ae40;border-radius:11px;background:#35d2ae12;color:#b8eadb;font-size:11px;line-height:1.6;text-align:left;}
 .signin-card-auth .signin-action{margin-top:0;}
 @media(max-width:520px){.signin-card-auth{padding:25px 18px 23px;}.email-auth-form{margin-top:20px;}.auth-input-wrap{height:47px;}}
+
+
+/* Spacious, responsive sign-in layout refinement */
+.signin-screen{
+  box-sizing:border-box;min-height:100svh;min-height:100dvh;width:100%;
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(24px,5vh,64px) 20px;overflow-y:auto;
+}
+.signin-card-auth{
+  box-sizing:border-box;width:min(100%,560px);max-width:560px;
+  padding:clamp(30px,5vw,48px);border-radius:28px;
+}
+.signin-card-auth .signin-brand{margin-bottom:32px;}
+.signin-card-auth .signin-channel-icon{width:52px;height:52px;border-radius:16px;}
+.signin-card-auth .signin-kicker{font-size:11px;letter-spacing:.17em;margin-bottom:16px;}
+.signin-card-auth h1{font-size:clamp(42px,6vw,58px);line-height:1.04;margin-bottom:18px;}
+.signin-card-auth>p{max-width:450px;font-size:15px;line-height:1.75;}
+.email-auth-form{gap:17px;margin-top:28px;}
+.auth-field{gap:9px;font-size:13px;letter-spacing:.01em;}
+.auth-input-wrap{height:58px;gap:13px;padding:0 16px;border-radius:14px;}
+.auth-input-wrap>svg{width:19px;height:19px;flex:none;}
+.auth-input-wrap input{font-size:15px;}
+.auth-password-toggle{padding:8px;}
+.auth-submit{height:57px;border-radius:14px;font-size:15px;letter-spacing:.01em;margin-top:3px;}
+.auth-forgot-link{font-size:13px;margin-top:15px;padding:5px 0;}
+.auth-mode-switch{margin-top:22px;font-size:13px;}
+.auth-mode-switch button,.auth-text-link{font-size:13px;}
+.auth-or{margin:25px 0 18px;font-size:10px;}
+.signin-card-auth .signin-action{padding:18px;border-radius:15px;}
+.signin-card-auth .signin-action-label{font-size:10px;margin-bottom:12px;}
+.signin-card-auth .google-signin-wrap{min-height:56px;display:flex;align-items:center;justify-content:center;padding:4px;}
+.signin-card-auth .google-signin-mount{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;}
+.auth-captcha{gap:9px;font-size:12px;}
+.auth-captcha>div{min-height:74px;}
+.auth-notice{font-size:13px;padding:14px 16px;border-radius:13px;}
+.signin-card-auth .signin-safety{margin-top:24px;font-size:12px;}
+.signin-card-auth .signin-footnote{font-size:10px!important;max-width:420px!important;margin-top:14px!important;}
+@media(max-width:600px){
+ .signin-screen{align-items:flex-start;padding: max(22px,env(safe-area-inset-top)) 15px max(22px,env(safe-area-inset-bottom));}
+ .signin-card-auth{width:100%;max-width:480px;margin:auto;padding:30px 22px 26px;border-radius:23px;}
+ .signin-card-auth .signin-brand{margin-bottom:26px;}
+ .signin-card-auth h1{font-size:clamp(39px,10vw,49px);}
+ .signin-card-auth>p{font-size:14px;line-height:1.7;}
+ .email-auth-form{gap:15px;margin-top:23px;}
+ .auth-input-wrap{height:56px;}
+ .auth-submit{height:55px;}
+}
+@media(max-width:360px){
+ .signin-screen{padding-left:11px;padding-right:11px;}
+ .signin-card-auth{padding:25px 17px 22px;}
+ .signin-card-auth h1{font-size:37px;}
+ .auth-input-wrap input{font-size:14px;}
+}
