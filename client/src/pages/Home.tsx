@@ -305,39 +305,37 @@ export default function Home() {
   // Only show the connection screen while restoring a still-valid saved session.
   if (auth.loading && hasUsableSavedSession) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
-  if (!signedIn) return <main className="signin-screen signin-screen-glass">
-    <div className="login-orb orb-tl" aria-hidden="true"/><div className="login-orb orb-tr" aria-hidden="true"/>
-    <div className="login-orb orb-bl" aria-hidden="true"/><div className="login-orb orb-br" aria-hidden="true"/>
-    <section className={"login-wrapper signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
-      <div className="logo-box" aria-label="Trending Now app logo">
+  if (!signedIn) return <main className="signin-screen signin-screen-glass trending-login-page">
+    <section className={"login-wrapper login-card signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
+      <div className="logo-wrap"><div className="logo-box" aria-label="Trending Now app logo">
         <img className="signin-brand-logo" src="/channel-avatar.png" alt="Trending Now" />
-      </div>
+      </div></div>
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
-      <p className="signin-description">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
+      <p className="signin-description subtitle">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
       {authMode === "login" ? <>
         <div ref={googleButtonRef} className="login-google-area btn-google-custom" aria-label="Continue with Google" />
-        <div className="login-or"><span/>OR<span/></div>
-        {!showEmailLogin ? <button className="email-login-choice" type="button" onClick={()=>{setShowEmailLogin(true);setAuthNotice("");}}>Sign in with email</button> : <>
-          <form className="email-auth-form" onSubmit={submitEmailAuth}>
-            <label className="auth-field"><span>Email</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="Email"/></span></label>
-            <label className="auth-field"><span>Password</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="current-password" required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Password"/><button type="button" className="auth-password-toggle eye-btn" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword ? "Hide password" : "Show password"}>{showAuthPassword ? <EyeOff size={21}/> : <Eye size={21}/>}</button></span></label>
+        <div className="login-or divider"><span>OR</span></div>
+        {!showEmailLogin ? <button className="email-login-choice btn-secondary" type="button" onClick={()=>{setShowEmailLogin(true);setAuthNotice("");}}>Sign in with email</button> : <>
+          <form className="email-auth-form email-form open" onSubmit={submitEmailAuth}>
+            <label className="auth-field field"><span>Email address</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>
+            <label className="auth-field field"><span>Password</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="current-password" required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Enter your password"/><button type="button" className="auth-password-toggle eye-btn" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword ? "Hide password" : "Show password"}>{showAuthPassword ? <EyeOff size={21}/> : <Eye size={21}/>}</button></span></label>
             <div className="login-forgot-row"><button type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button></div>
             <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>
             <button className="auth-submit btn-primary" type="submit" disabled={authBusy}><span>{authBusy ? "Please wait…" : "Sign in"}</span></button>
           </form>
         </>}
-        <div className="login-create-account">New to Trending Now? <button type="button" onClick={() => {setAuthMode("signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Create account</button></div>
+        <div className="login-create-account footer-text">New to Trending Now? <button type="button" onClick={() => {setAuthMode("signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Create account</button></div>
       </> : <>
-        <form className="email-auth-form" onSubmit={submitEmailAuth}>
-          {authMode !== "recovery" && <label className="auth-field"><span>Email</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="Email"/></span></label>}
-          {authMode !== "forgot" && <label className="auth-field"><span>{authMode === "recovery" ? "New password" : "Password"}</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete={authMode === "recovery" ? "new-password" : "new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Password"/><button type="button" className="auth-password-toggle eye-btn" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword ? "Hide password" : "Show password"}>{showAuthPassword ? <EyeOff size={21}/> : <Eye size={21}/>}</button></span></label>}
-          {(authMode === "signup" || authMode === "recovery") && <label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Confirm password"/></span></label>}
+        <form className="email-auth-form email-form open" onSubmit={submitEmailAuth}>
+          {authMode !== "recovery" && <label className="auth-field field"><span>Email address</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>}
+          {authMode !== "forgot" && <label className="auth-field field"><span>{authMode === "recovery" ? "New password" : "Password"}</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Enter your password"/><button type="button" className="auth-password-toggle eye-btn" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword ? "Hide password" : "Show password"}>{showAuthPassword ? <EyeOff size={21}/> : <Eye size={21}/>}</button></span></label>}
+          {(authMode === "signup" || authMode === "recovery") && <label className="auth-field field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={20}/><i className="input-divider" aria-hidden="true"/><input type={showAuthPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Confirm your password"/></span></label>}
           {authMode !== "recovery" && <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
           <button className="auth-submit btn-primary" type="submit" disabled={authBusy}><span>{authBusy ? "Please wait…" : authMode === "signup" ? "Create account" : authMode === "forgot" ? "Send reset link" : "Update password"}</span></button>
         </form>
-        {authMode === "signup" && <div className="login-create-account">Already have an account? <button type="button" onClick={()=>{setAuthMode("login");setShowEmailLogin(true);setAuthNotice("");}}>Sign in</button></div>}
-        {authMode !== "signup" && <div className="login-create-account"><button type="button" onClick={() => {setAuthMode("login");setShowEmailLogin(false);setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Back to sign in</button></div>}
+        {authMode === "signup" && <div className="login-create-account footer-text">Already have an account? <button type="button" onClick={()=>{setAuthMode("login");setShowEmailLogin(true);setAuthNotice("");}}>Sign in</button></div>}
+        {authMode !== "signup" && <div className="login-create-account footer-text"><button type="button" onClick={() => {setAuthMode("login");setShowEmailLogin(false);setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Back to sign in</button></div>}
       </>}
     </section>
   </main>;
