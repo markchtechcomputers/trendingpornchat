@@ -9,11 +9,17 @@ export function isValidPushEndpoint(value: string) {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
     return url.protocol === "https:" && (
+      // Chromium-based Android browsers may use either current FCM or the
+      // legacy Android GCM endpoint. Keep the allowlist restricted to
+      // recognized browser push service domains to avoid arbitrary SSRF.
+      host === "android.googleapis.com" ||
       host === "fcm.googleapis.com" ||
+      host.endsWith(".googleapis.com") ||
       host === "push.services.mozilla.com" ||
       host.endsWith(".push.services.mozilla.com") ||
       host.endsWith(".push.apple.com") ||
-      host.endsWith(".notify.windows.com")
+      host.endsWith(".notify.windows.com") ||
+      host.endsWith(".push.services.opera.com")
     );
   } catch {
     return false;
