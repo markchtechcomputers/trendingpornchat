@@ -1,4 +1,4 @@
-const CACHE_NAME = "trending-now-shell-v3";
+const CACHE_NAME = "trending-now-shell-v4";
 const CACHE_PREFIX = "trending-now-shell-";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/channel-avatar.png"];
 
