@@ -1269,3 +1269,21 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .cm-account{padding-bottom:calc(4px + env(safe-area-inset-bottom))!important}
   .cm-top{padding-top:env(safe-area-inset-top)!important}
 }
+
+
+/* Remove the extra white panel behind the Google sign-in button */
+.signin-screen-glass .login-google-area{
+  min-height:54px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+.signin-screen-glass .google-signin-wrap{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+}
