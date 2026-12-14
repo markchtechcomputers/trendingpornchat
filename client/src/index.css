@@ -1662,3 +1662,36 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   border:0!important;
   overflow:hidden!important;
 }
+
+
+/* Final login polish and Google button sizing. */
+.trending-login-page.signin-screen-glass .login-card{
+  width:min(100%,420px)!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:0!important;
+}
+.trending-login-page.signin-screen-glass .login-google-area{
+  width:100%!important;min-width:100%!important;max-width:100%!important;
+  flex:0 0 54px!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;overflow:visible!important;
+}
+.trending-login-page.signin-screen-glass .login-google-area iframe{
+  display:block!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;height:44px!important;border:0!important;
+}
+.trending-login-page.signin-screen-glass .login-google-area>div{
+  width:100%!important;max-width:100%!important;
+}
+.trending-login-page.signin-screen-glass .email-login-choice{
+  min-height:54px!important;
+}
+.trending-login-page.signin-screen-glass .footer-text button{
+  display:inline!important;
+}
+@media(max-width:480px){
+  .trending-login-page.signin-screen-glass .login-card{
+    padding:30px 22px!important;
+  }
+}
