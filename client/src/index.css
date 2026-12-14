@@ -1554,15 +1554,24 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   margin:8px 0 28px!important;text-align:center!important;color:#94a3b8!important;
   font-size:15px!important;font-weight:500!important;line-height:1.5!important;
 }
+.trending-login-page .login-card,
+.trending-login-page .login-card *{box-sizing:border-box!important}
+.trending-login-page .login-card{
+  min-width:0!important;overflow:visible!important;
+}
 .trending-login-page .login-google-area{
-  width:100%!important;height:54px!important;min-height:54px!important;
-  margin:0!important;padding:0!important;display:flex!important;
+  display:flex!important;flex:0 0 100%!important;align-self:stretch!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:54px!important;min-height:54px!important;
+  margin:0!important;padding:0!important;
   align-items:center!important;justify-content:center!important;
   border:0!important;border-radius:16px!important;background:transparent!important;
   box-shadow:none!important;overflow:visible!important;
 }
 .trending-login-page .login-google-area iframe{
-  display:block!important;width:100%!important;max-width:100%!important;
+  display:block!important;flex:0 0 auto!important;
+  max-width:100%!important;min-width:0!important;
+  border:0!important;overflow:hidden!important;
 }
 .trending-login-page .divider{
   display:flex!important;align-items:center!important;gap:14px!important;
