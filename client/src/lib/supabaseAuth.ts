@@ -68,6 +68,7 @@ export function consumeOAuthCallback() {
   if (access && refresh) {
     const user: AuthSession["user"] = { id: params.get("user_id") || "", email: params.get("email") || undefined };
     save({ access_token: access, refresh_token: refresh, expires_at: Number(params.get("expires_at")) || Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600), user });
+    if (params.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
     window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   }
 }
@@ -142,6 +143,23 @@ export async function signUp(email: string, password: string, captchaToken: stri
   if (data.access_token && data.refresh_token) save(normalize(data));
   return Boolean(data.access_token);
 }
+export async function requestPasswordReset(email: string) {
+  const { url, key } = configured();
+  const response = await fetch(`${url}/auth/v1/recover`, { method:"POST", headers:{"Content-Type":"application/json",apikey:key}, body:JSON.stringify({email,redirect_to:`${window.location.origin}/?auth=reset`}) });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok) throw new AuthRequestError(data.msg||data.message||data.error_description||data.error||"Password reset request failed.",response.status,data.error_code||data.code||data.error);
+}
+export async function updatePassword(password: string) {
+  const token = await getAccessToken();
+  if(!token) throw new Error("Your password reset link has expired. Request a new one.");
+  const {url,key}=configured();
+  const response=await fetch(`${url}/auth/v1/user`,{method:"PUT",headers:{"Content-Type":"application/json",apikey:key,Authorization:`Bearer ${token}`},body:JSON.stringify({password})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new AuthRequestError(data.msg||data.message||data.error_description||data.error||"Could not update your password.",response.status,data.error_code||data.code||data.error);
+  sessionStorage.removeItem("tp-chat-password-recovery");
+}
+export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
+
 
 let googleIdentityReady: Promise<void> | null = null;
 let googleSignInResolve: (() => void) | null = null;
