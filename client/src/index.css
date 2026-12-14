@@ -1474,3 +1474,25 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   overflow:visible!important;
   text-overflow:clip!important;
 }
+
+
+/* The Google Identity Services iframe is the real clickable account chooser.
+   Keep its wrapper neutral so Google's own button is visible without a nested card. */
+.signin-screen-glass .btn-google-custom{
+  width:100%!important;
+  min-height:54px!important;
+  height:auto!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+.signin-screen-glass .btn-google-custom iframe{
+  display:block!important;
+  max-width:100%!important;
+}
