@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
-import { currentSession, isPasswordRecovery, mountGoogleSignInButton, mountTurnstileWidget } from "@/lib/supabaseAuth";
+import { currentSession, isPasswordRecovery, signInWithGoogle, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
@@ -83,7 +83,6 @@ export default function Home() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [qrData, setQrData] = useState("");
-  const googleButtonRef = useRef<HTMLDivElement>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetRef = useRef<{getResponse:()=>string;reset:()=>void;remove:()=>void}|null>(null);
   const [authMode,setAuthMode]=useState<"login"|"signup"|"forgot"|"recovery">(isPasswordRecovery()?"recovery":"login");
@@ -105,19 +104,6 @@ export default function Home() {
     window.addEventListener("tp-chat-auth-error", showAuthError);
     return () => window.removeEventListener("tp-chat-auth-error", showAuthError);
   }, []);
-
-  useEffect(() => {
-    if (signedIn || authMode !== "login" || !googleButtonRef.current) return;
-    let active = true;
-    const container = googleButtonRef.current;
-    mountGoogleSignInButton(container).catch(error => {
-      if (active) toast.error(error instanceof Error ? error.message : "Google sign-in could not load. Please try again.");
-    });
-    return () => {
-      active = false;
-      container.innerHTML = "";
-    };
-  }, [signedIn, authMode]);
 
   useEffect(() => {
     // The email login form is rendered only after the user chooses email sign-in.
@@ -142,6 +128,20 @@ export default function Home() {
       setAuthCaptchaToken("");
     };
   }, [authMode, signedIn, showEmailLogin]);
+  const handleGoogleSignIn = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+      toast.success("Welcome back!");
+      window.location.replace("/");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
   const submitEmailAuth=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setAuthNotice("");setAuthBusy(true);
     try{
@@ -314,7 +314,15 @@ export default function Home() {
       <p className="signin-description subtitle">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
       {authMode === "login" ? <>
-        <div ref={googleButtonRef} className="login-google-area btn-google-custom" aria-label="Continue with Google" />
+        <button className="login-google-button" type="button" onClick={handleGoogleSignIn} disabled={googleBusy}>
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15z"/>
+            <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4.1 1.9-6.8 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9v5.3A20 20 0 0 0 24 44z"/>
+            <path fill="#FBBC05" d="M12.8 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 17.9l6.9-5.2z"/>
+            <path fill="#EA4335" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.9 15l6.9 5.3c1.6-4.7 6-8.2 11.2-8.2z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
         <div className="login-or divider"><span>OR</span></div>
         {!showEmailLogin ? <button className="email-login-choice btn-secondary" type="button" onClick={()=>{setShowEmailLogin(true);setAuthNotice("");}}>Sign in with email</button> : <>
           <form className="email-auth-form email-form open" onSubmit={submitEmailAuth}>
