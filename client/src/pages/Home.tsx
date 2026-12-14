@@ -114,7 +114,7 @@ export default function Home() {
   }, [auth.loading, signedIn, authMode]);
 
   useEffect(() => {
-    if(signedIn||authMode!=="signup"||!turnstileRef.current)return;
+    if(signedIn||authMode==="recovery"||!turnstileRef.current)return;
     let active=true;
     mountTurnstileWidget(turnstileRef.current,t=>{if(active)setAuthCaptchaToken(t);}).then(w=>{if(active)turnstileWidgetRef.current=w;else w.remove();}).catch(e=>{if(active)toast.error(e instanceof Error?e.message:"Security check could not load.");});
     return()=>{active=false;turnstileWidgetRef.current?.remove();turnstileWidgetRef.current=null;setAuthCaptchaToken("");};
@@ -123,14 +123,16 @@ export default function Home() {
     event.preventDefault();setAuthNotice("");setAuthBusy(true);
     try{
       if(authMode!=="recovery"&&!authEmail.trim())throw new Error("Enter your email address.");
-      if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword);toast.success("Welcome back!");}
+      const captchaToken=turnstileWidgetRef.current?.getResponse()||"";
+      if(!captchaToken)throw new Error("Complete the security check before continuing.");
+      if(authMode==="login"){if(!authPassword)throw new Error("Enter your password.");await auth.signInWithPassword(authEmail.trim(),authPassword,captchaToken);turnstileWidgetRef.current?.reset();toast.success("Welcome back!");}
       else if(authMode==="signup"){
         if(authPassword.length<8)throw new Error("Use a password with at least 8 characters.");
         if(authPassword!==authPasswordConfirm)throw new Error("Your passwords do not match.");
-        const token=turnstileWidgetRef.current?.getResponse()||authCaptchaToken;
+        const token=captchaToken;
         const ok=await auth.signUp(authEmail.trim(),authPassword,token);turnstileWidgetRef.current?.reset();setAuthPassword("");setAuthPasswordConfirm("");
         if(ok)toast.success("Your account is ready. Welcome!");else{setAuthMode("login");setAuthNotice("Account created. Check your email and confirm your address before signing in.");}
-      }else if(authMode==="forgot"){await auth.requestPasswordReset(authEmail.trim());setAuthNotice("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");}
+      }else if(authMode==="forgot"){await auth.requestPasswordReset(authEmail.trim(),captchaToken);turnstileWidgetRef.current?.reset();setAuthNotice("If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");}
       else{
         if(authPassword.length<8)throw new Error("Use a password with at least 8 characters.");
         if(authPassword!==authPasswordConfirm)throw new Error("Your passwords do not match.");
@@ -286,8 +288,8 @@ export default function Home() {
         {authMode!=="recovery"&&<label className="auth-field"><span>Email address</span><span className="auth-input-wrap"><Mail size={17}/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>}
         {authMode!=="forgot"&&<label className="auth-field"><span>{authMode==="recovery"?"New password":"Password"}</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="auth-password-toggle" onClick={()=>setShowAuthPassword(v=>!v)} aria-label={showAuthPassword?"Hide password":"Show password"}>{showAuthPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>}
         {(authMode==="signup"||authMode==="recovery")&&<label className="auth-field"><span>Confirm password</span><span className="auth-input-wrap"><KeyRound size={17}/><input type={showAuthPassword?"text":"password"} autoComplete="new-password" minLength={8} required value={authPasswordConfirm} onChange={e=>setAuthPasswordConfirm(e.target.value)} placeholder="Enter your password again"/></span></label>}
-        {authMode==="signup"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
-        <button className="auth-submit" type="submit" disabled={authBusy||(authMode==="signup"&&!authCaptchaToken)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
+        {authMode!=="recovery"&&<div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
+        <button className="auth-submit" type="submit" disabled={authBusy||(authMode!=="recovery"&&!authCaptchaToken)}>{authBusy?"Please wait…":authMode==="login"?"Sign in":authMode==="signup"?"Create account":authMode==="forgot"?"Send reset link":"Update password"}</button>
       </form>
       {authMode==="login"&&<button className="auth-text-link auth-forgot-link" type="button" onClick={()=>{setAuthMode("forgot");setAuthNotice("");}}>Forgot password?</button>}
       {authMode!=="recovery"&&<div className="auth-mode-switch">{authMode==="signup"?"Already have an account?":"New to Trending Now?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></div>}
