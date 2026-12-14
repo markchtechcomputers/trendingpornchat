@@ -4,6 +4,23 @@ import { deletePushSubscription, getPushSubscriptions, type StoredPushSubscripti
 
 type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
+export function isValidPushEndpoint(value: string) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && (
+      host === "fcm.googleapis.com" ||
+      host === "push.services.mozilla.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".push.apple.com") ||
+      host.endsWith(".notify.windows.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
+
 function decode(value: string) {
   return Buffer.from(value, "base64url");
 }
@@ -84,8 +101,7 @@ function encryptPayload(subscription: StoredPushSubscription, payload: PushPaylo
 }
 
 async function sendOne(subscription: StoredPushSubscription, payload: PushPayload) {
-  const endpoint = new URL(subscription.endpoint);
-  if (endpoint.protocol !== "https:") throw new Error("Push endpoint must use HTTPS.");
+  if (!isValidPushEndpoint(subscription.endpoint)) throw new Error("Unsupported browser push endpoint.");
   const response = await fetch(subscription.endpoint, {
     method: "POST",
     headers: {
