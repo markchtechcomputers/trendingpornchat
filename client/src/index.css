@@ -1425,3 +1425,52 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .signin-screen-glass{align-items:flex-start!important}
   .signin-screen-glass .login-wrapper{margin:auto!important}
 }
+
+
+/* Custom Google sign-in button matching the supplied login design.
+   The button remains wired to the existing Google authentication flow. */
+.signin-screen-glass .btn-google-custom{
+  width:100%!important;
+  min-height:54px!important;
+  height:54px!important;
+  padding:0 16px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:12px!important;
+  border:1.5px solid #e2e8f0!important;
+  border-radius:16px!important;
+  background:#fff!important;
+  color:#1e293b!important;
+  box-shadow:none!important;
+  font-family:"Plus Jakarta Sans","DM Sans",sans-serif!important;
+  font-size:15px!important;
+  font-weight:600!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+  cursor:pointer!important;
+  transition:background .18s ease,border-color .18s ease!important;
+}
+.signin-screen-glass .btn-google-custom:hover:not(:disabled){
+  background:#f8fafc!important;
+  border-color:#cbd5e1!important;
+}
+.signin-screen-glass .btn-google-custom:focus-visible{
+  outline:3px solid rgba(37,99,235,.22)!important;
+  outline-offset:2px!important;
+}
+.signin-screen-glass .btn-google-custom:disabled{
+  opacity:.7!important;
+  cursor:wait!important;
+}
+.signin-screen-glass .btn-google-custom svg{
+  display:block!important;
+  width:20px!important;
+  height:20px!important;
+  flex:0 0 20px!important;
+}
+.signin-screen-glass .btn-google-custom span{
+  display:block!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
