@@ -3,7 +3,7 @@ import {Link} from "wouter";
 import {useAuth} from "@/_core/hooks/useAuth";
 import {trpc} from "@/lib/trpc";
 import {toast} from "sonner";
-import {ArrowLeft,Bell,Check,Hash,MessageCircle,Mic,MicOff,Phone,PhoneOff,Search,Send,Users,Video,VideoOff,X,Plus,Settings,LogOut,Menu,ShieldCheck,ImagePlus,Reply,Trash2} from "lucide-react";
+import {ArrowLeft,Bell,Check,Hash,MessageCircle,Mic,MicOff,Phone,PhoneOff,Search,Send,Users,Video,VideoOff,X,Plus,Settings,LogOut,Menu,ShieldCheck,ImagePlus,Reply,Trash2,Radio} from "lucide-react";
 import {useTheme} from "@/contexts/ThemeContext";
 const CHAT_MEDIA_PREFIX="TP_CHAT_MEDIA_V1:";
 const CHAT_MESSAGE_PREFIX="TP_CHAT_MSG_V2:";
