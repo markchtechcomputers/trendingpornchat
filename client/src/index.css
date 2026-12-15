@@ -2732,3 +2732,43 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .trending-login-page .logo-box,.trending-login-page .signin-brand-logo{width:72px!important;height:72px!important;}
   .trending-login-page .heading{font-size:1.75rem!important;}
 }
+
+
+/* Keep auth fields readable in every browser state, including focus and autofill. */
+.trending-login-page .auth-input-wrap,
+.trending-login-page .auth-input-wrap:focus-within{
+  background-color:#ffffff!important;
+  background:#ffffff!important;
+}
+.trending-login-page .auth-input-wrap input,
+.trending-login-page .auth-input-wrap input:focus,
+.trending-login-page .auth-input-wrap input:active{
+  background-color:transparent!important;
+  background:transparent!important;
+  color:#172033!important;
+  -webkit-text-fill-color:#172033!important;
+  caret-color:#2457d6!important;
+  opacity:1!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.trending-login-page .auth-input-wrap input::placeholder{
+  color:#98a2b3!important;
+  -webkit-text-fill-color:#98a2b3!important;
+  opacity:1!important;
+}
+.trending-login-page .auth-input-wrap input:-webkit-autofill,
+.trending-login-page .auth-input-wrap input:-webkit-autofill:hover,
+.trending-login-page .auth-input-wrap input:-webkit-autofill:focus,
+.trending-login-page .auth-input-wrap input:-webkit-autofill:active{
+  -webkit-text-fill-color:#172033!important;
+  caret-color:#2457d6!important;
+  -webkit-box-shadow:0 0 0 1000px #ffffff inset!important;
+  box-shadow:0 0 0 1000px #ffffff inset!important;
+  background-color:#ffffff!important;
+  transition:background-color 999999s ease-out 0s!important;
+}
+.trending-login-page .auth-input-wrap:focus-within{
+  border-color:#2457d6!important;
+  box-shadow:0 0 0 3px rgba(36,87,214,.12)!important;
+}
