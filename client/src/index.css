@@ -2115,3 +2115,58 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .signin-screen-glass .auth-input-wrap{height:44px!important;}
   .signin-screen-glass .auth-submit.btn-primary{height:45px!important;}
 }
+
+
+/* Final compact auth order: email/password, forgot password, submit, Google, mode switch */
+.signin-screen-glass .auth-mode-tabs-bottom{
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;
+  width:100%!important;max-width:100%!important;margin:14px auto 0!important;
+  padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+}
+.signin-screen-glass .auth-mode-tabs-bottom button{
+  min-width:0!important;min-height:38px!important;height:38px!important;
+  border:1px solid rgba(255,255,255,.25)!important;border-radius:10px!important;
+  background:#171719!important;color:#d5d5d8!important;font-size:13px!important;
+}
+.signin-screen-glass .auth-mode-tabs-bottom button.active{
+  background:#e50914!important;border-color:#e50914!important;color:#fff!important;
+  box-shadow:0 3px 10px rgba(229,9,20,.22)!important;
+}
+.signin-screen-glass .auth-google-divider{margin:10px 0 8px!important;}
+.signin-screen-glass .auth-google-button{min-height:42px!important;margin:0 auto!important;}
+.signin-screen-glass .auth-google-button iframe{max-width:100%!important;}
+.signin-screen-glass .email-auth-form{display:flex!important;flex-direction:column!important;gap:8px!important;}
+.signin-screen-glass .email-auth-form .auth-field{display:block!important;margin:0!important;}
+.signin-screen-glass .email-auth-form .auth-field>span:first-child{
+  display:block!important;margin:0 0 4px!important;font-size:12px!important;line-height:1.2!important;
+}
+.signin-screen-glass .email-auth-form .auth-input-wrap{
+  display:flex!important;width:100%!important;height:44px!important;min-height:44px!important;
+  box-sizing:border-box!important;border-radius:11px!important;
+}
+.signin-screen-glass .email-auth-form .auth-input-wrap input{
+  min-width:0!important;height:100%!important;font-size:13px!important;
+}
+.signin-screen-glass .email-auth-form .login-forgot-row{
+  display:flex!important;justify-content:flex-end!important;margin:0!important;padding:0!important;
+}
+.signin-screen-glass .email-auth-form .login-forgot-row button{font-size:11px!important;padding:2px 0!important;}
+.signin-screen-glass .email-auth-form .auth-captcha{margin:2px 0!important;}
+.signin-screen-glass .email-auth-form .auth-submit{
+  width:100%!important;height:44px!important;min-height:44px!important;margin:2px 0 0!important;
+  border-radius:11px!important;
+}
+@media(max-width:520px){
+  .signin-screen-glass{padding:10px 16px max(12px,env(safe-area-inset-bottom))!important;}
+  .signin-screen-glass .login-wrapper{width:100%!important;max-width:390px!important;}
+  .signin-screen-glass .logo-box{width:48px!important;height:48px!important;margin:0 auto 7px!important;}
+  .signin-screen-glass .signin-card-auth .heading{font-size:24px!important;margin-bottom:4px!important;}
+  .signin-screen-glass .signin-card-auth .signin-description{font-size:11px!important;margin-bottom:10px!important;}
+  .signin-screen-glass .email-auth-form{gap:7px!important;}
+  .signin-screen-glass .email-auth-form .auth-input-wrap{height:42px!important;min-height:42px!important;}
+  .signin-screen-glass .email-auth-form .auth-submit{height:42px!important;min-height:42px!important;}
+  .signin-screen-glass .auth-google-divider{margin:8px 0 6px!important;}
+  .signin-screen-glass .auth-google-button{min-height:40px!important;}
+  .signin-screen-glass .auth-mode-tabs-bottom{margin-top:10px!important;gap:7px!important;}
+  .signin-screen-glass .auth-mode-tabs-bottom button{height:36px!important;min-height:36px!important;}
+}
