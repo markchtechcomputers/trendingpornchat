@@ -536,12 +536,12 @@ export async function communityChannelMessages(channelId:number,userId:number){
  const receipts=rows.length?await request<Array<{message_id:number}>>("tp_chat_message_views",{query:`select=message_id&message_kind=eq.channel&user_id=eq.${userId}&message_id=${filterIn(rows.map(r=>r.id))}`}):[];
  const viewed=new Set(receipts.map(r=>r.message_id));
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
- return rows.map(r=>({id:r.id,senderId:r.sender_id,content:maskViewedContent(r.content,r.sender_id!==userId&&viewed.has(r.id)),createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:maskViewedContent(r.content,r.sender_id!==userId?(viewed.has(r.id)?"viewed":"locked"):"sender"),createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
 
-function maskViewedContent(content:string,viewed:boolean){
- if(!viewed||!content.startsWith("TP_CHAT_MSG_V2:"))return content;
- try{const payload=JSON.parse(content.slice("TP_CHAT_MSG_V2:".length));if(payload.viewOnce===true)return "TP_CHAT_MSG_V2:"+JSON.stringify({caption:"",images:[],viewOnce:true,viewed:true});}catch{}
+function maskViewedContent(content:string,status:"sender"|"locked"|"viewed"){
+ if(status==="sender"||!content.startsWith("TP_CHAT_MSG_V2:"))return content;
+ try{const payload=JSON.parse(content.slice("TP_CHAT_MSG_V2:".length));if(payload.viewOnce===true)return "TP_CHAT_MSG_V2:"+JSON.stringify({caption:"",images:[],viewOnce:true,locked:status==="locked",viewed:status==="viewed"});}catch{}
  return content;
 }
 export async function openCommunityViewOnce(kind:"direct"|"channel",messageId:number,userId:number){
