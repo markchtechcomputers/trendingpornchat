@@ -19,15 +19,14 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
     const controller = new AbortController();
     setPreview(null);
     setFailed(false);
-    fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}&palette=false`, { signal: controller.signal })
+    fetch(`/api/link-preview?url=${encodeURIComponent(url)}`, { signal: controller.signal })
       .then(response => { if (!response.ok) throw new Error("Preview unavailable"); return response.json(); })
-      .then(result => {
-        if (!active || result.status !== "success" || !result.data) throw new Error("Preview unavailable");
-        const data = result.data;
+      .then(data => {
+        if (!active || !data || typeof data !== "object") throw new Error("Preview unavailable");
         setPreview({
           title: typeof data.title === "string" ? data.title : "",
           description: typeof data.description === "string" ? data.description : "",
-          image: typeof data.image?.url === "string" ? data.image.url : "",
+          image: typeof data.image === "string" ? data.image : "",
           publisher: typeof data.publisher === "string" ? data.publisher : new URL(url).hostname,
           url,
         });
