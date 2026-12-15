@@ -381,7 +381,16 @@ export default function Home() {
   if (!signedIn) return <main className="signin-screen signin-screen-glass trending-login-page">
     <section className={"login-wrapper login-card signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
       <div className="logo-wrap"><div className="logo-box" aria-label="Trending Now app logo">
-        <img className="signin-brand-logo" src="/channel-avatar.png" alt="Trending Now" />
+        <svg className="signin-brand-logo login-wave-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Trending Now">
+          <defs>
+            <linearGradient id="wave1" x1="15" y1="55" x2="65" y2="90" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="#0526a8"/><stop offset="55%" stopColor="#0c42e0"/><stop offset="100%" stopColor="#1c75ff"/></linearGradient>
+            <linearGradient id="wave2" x1="25" y1="30" x2="75" y2="75" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="#1a7bff"/><stop offset="50%" stopColor="#3ca4ff"/><stop offset="100%" stopColor="#093bd4"/></linearGradient>
+            <linearGradient id="wave3" x1="45" y1="10" x2="85" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="#ffffff"/><stop offset="55%" stopColor="#d8ebff"/><stop offset="100%" stopColor="#7eb3ff"/></linearGradient>
+          </defs>
+          <path d="M52 13 C59 13,66 22,72 29 C80 38,83 48,78 59 C75 65,69 68,64 69 C68 62,70 53,65 44 C60 35,49 26,48 18 C47.5 15,49.5 13,52 13 Z" fill="url(#wave3)" stroke="rgba(255,255,255,0.8)" strokeWidth="1"/>
+          <path d="M37 28 C42 28,48 35,55 43 C64 53,68 63,62 76 C59 82,52 86,46 87 C51 80,53 71,47 61 C41 51,31 43,31 34 C31 30,33.5 28,37 28 Z" fill="url(#wave2)" stroke="rgba(160,215,255,0.6)" strokeWidth="1"/>
+          <path d="M24 44 C28 44,33 50,39 57 C48 67,52 77,45 91 C43 95,38 98,35 97 C39 91,41 82,35 73 C29 64,19 57,18 50 C17.5 46.5,20.5 44,24 44 Z" fill="url(#wave1)" stroke="rgba(90,160,255,0.5)" strokeWidth="1"/>
+        </svg>
       </div></div>
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
       <p className="signin-description subtitle">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
