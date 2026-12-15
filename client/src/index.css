@@ -1982,3 +1982,20 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .post-comment-form input:focus { border-color: var(--primary, #6366f1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #6366f1) 15%, transparent); }
 .post-comment-send { min-height: 38px; border-radius: 999px !important; padding: 0 13px !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (max-width: 520px) { .post-comment-form { gap: 6px; } .post-comment-send { padding: 0 10px !important; } }
+
+/* Meta-style blue verification mark for the official Trending Now channel. */
+.meta-verified-badge {
+  display: inline-flex;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  border-radius: 50%;
+  color: #fff;
+  background: #0866ff;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(8, 102, 255, .08);
+}
+.meta-verified-badge svg { display: block; width: 14px; height: 14px; stroke: #fff; }
