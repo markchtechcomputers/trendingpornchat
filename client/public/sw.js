@@ -1,4 +1,4 @@
-const CACHE_NAME = "trending-now-shell-v5";
+const CACHE_NAME = "trending-now-shell-v6";
 const CACHE_PREFIX = "trending-now-shell-";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/channel-avatar.png"];
 
@@ -46,7 +46,13 @@ self.addEventListener("push", (event) => {
     icon: "/channel-avatar.png",
     badge: "/channel-avatar.png",
     tag: payload.tag || "trending-now-update",
-    renotify: false,
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [250, 100, 250, 100, 350],
+    timestamp: Date.now(),
+    dir: "auto",
+    actions: [{ action: "open", title: "Open chat" }],
     data: { url: payload.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
