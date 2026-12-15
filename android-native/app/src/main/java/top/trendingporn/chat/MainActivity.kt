@@ -355,7 +355,7 @@ private fun DiscoverScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int) {
         OutlinedTextField(value=term,onValueChange={term=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search name or email")},leadingIcon={Icon(Icons.Default.Search,contentDescription=null)})
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
         if(term.trim().length<2) Text("Enter at least two characters to search.",color=Color.Gray)
-        LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.heightIn(max=180.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items((0 until results.length()).map{results.optJSONObject(it) ?: JSONObject()}) { item ->
                 val id=item.optInt("id")
                 DataCard(item.optString("name","Member"),item.optString("role","user").replaceFirstChar{it.uppercase()},Modifier.fillMaxWidth().clickable(enabled=busy==0) {
