@@ -9,6 +9,8 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      HAS_RELEASE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,7 +28,7 @@ jobs:
           test -f twa-manifest.json
           node -e "const m=require('./twa-manifest.json'); if(m.packageId!=='top.trendingporn.chat'||m.host!=='chat.trendingporn.top') process.exit(1)"
       - name: Restore release signing key
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: env.HAS_RELEASE_KEY == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -40,7 +42,7 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bubblewrap build --manifest=.
       - name: Build unsigned packages when release key is not configured
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: env.HAS_RELEASE_KEY != 'true'
         run: bubblewrap build --skipSigning --manifest=.
       - name: Upload Android packages
         uses: actions/upload-artifact@v4
