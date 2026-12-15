@@ -6,7 +6,6 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Community from "./pages/Community";
-import PWAInstallPrompt from "./components/PWAInstallPrompt";
 import PushNotificationsPrompt from "./components/PushNotificationsPrompt";
 
 function Router() {
@@ -26,7 +25,6 @@ function App() {
       <ThemeProvider defaultTheme="light" switchable>
         <TooltipProvider>
           <Toaster />
-          <PWAInstallPrompt />
           <PushNotificationsPrompt />
           <Router />
         </TooltipProvider>
