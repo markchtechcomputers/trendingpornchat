@@ -124,7 +124,7 @@ export const appRouter = router({
         const extension = extensions[mime];
         const objectName = `community/media-${Date.now()}-${crypto.randomUUID()}.${extension}`;
         const uploaded = input.viewOnce ? await storagePutPrivate(objectName, data, mime) : await storagePutPublic(objectName, data, mime);
-        return { ...(input.viewOnce ? { storageKey: uploaded.key } : { url: uploaded.url }), label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
+        return { url: input.viewOnce ? null : uploaded.url, storageKey: input.viewOnce ? uploaded.key : null, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(async ({ ctx, input }) => {
