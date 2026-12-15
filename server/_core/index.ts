@@ -36,7 +36,8 @@ async function startServer() {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
   registerOAuthRoutes(app);
-  // First-party URL for public community media. The bucket remains the source of truth.\n  app.get("/chat-media/*", async (req, res) => {
+  // First-party URL for public community media. The bucket remains the source of truth.
+  app.get("/chat-media/*", async (req, res) => {
     const raw = String((req.params as Record<string, string>)[0] || "");
     let key = raw;
     try { key = decodeURIComponent(raw); } catch { return res.status(400).end("Invalid media path"); }
