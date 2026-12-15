@@ -45,7 +45,7 @@ async function startServer() {
     try {
       let upstream: Response;
       if (ENV.forgeApiUrl && ENV.forgeApiKey) {
-        const presign = new URL("v1/storage/presign/get", ENV.forgeApiUrl.replace(/\\/+$/, "") + "/");
+        const presign = new URL("v1/storage/presign/get", ENV.forgeApiUrl.replace(/\/+$/, "") + "/");
         presign.searchParams.set("path", key.startsWith("public/") ? key : "public/" + key);
         const signed = await fetch(presign, { headers: { Authorization: `Bearer ${ENV.forgeApiKey}` } });
         if (!signed.ok) return res.status(404).end();
@@ -53,7 +53,7 @@ async function startServer() {
         if (!data.url) return res.status(502).end();
         upstream = await fetch(data.url, { headers: req.headers.range ? { Range: req.headers.range } : {} });
       } else {
-        const base = ENV.supabaseUrl.replace(/\\/+$/, "");
+        const base = ENV.supabaseUrl.replace(/\/+$/, "");
         const secret = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
         if (!base || !secret) return res.status(503).end("Media storage unavailable");
         upstream = await fetch(`${base}/storage/v1/object/public/chat-media/${encoded}`, {
