@@ -40,7 +40,7 @@ async function startServer() {
     const raw = String((req.params as Record<string, string>)[0] || "");
     let key = raw;
     try { key = decodeURIComponent(raw); } catch { return res.status(400).end("Invalid media path"); }
-    if (!key || key.includes("..") || key.includes("\\") || key.includes("\0")) return res.status(404).end();
+    if (!key || key.startsWith("private/") || key.includes("..") || key.includes("\\") || key.includes("\0")) return res.status(404).end();
     const encoded = key.split("/").map(encodeURIComponent).join("/");
     try {
       let upstream: Response;
