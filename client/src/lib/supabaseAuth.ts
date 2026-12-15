@@ -206,6 +206,12 @@ export async function signInWithGoogleCredential(idToken: string, nonce: string)
   if (!data.access_token || !data.refresh_token || !data.user) {
     throw new Error("Google sign-in did not return a valid session.");
   }
+  // Supabase creates the user record on a first Google registration. A freshly
+  // created account is treated as a registration; returning users are not.
+  const createdAt = Date.parse(data.user.created_at || "");
+  if (Number.isFinite(createdAt) && Date.now() - createdAt < 2 * 60 * 1000) {
+    localStorage.setItem("tp-chat-pwa-registration-pending", "true");
+  }
   save(normalize(data));
 }
 export function signOut() { save(null); }
