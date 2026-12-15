@@ -1,6 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { currentSession, signInWithPassword, signOut, signUp, requestPasswordReset, updatePassword } from "@/lib/supabaseAuth";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const CACHED_MEMBER_KEY = "tp-chat-last-known-member";
 
@@ -43,23 +43,30 @@ export function useAuth(_options?: UseAuthOptions) {
       window.removeEventListener("storage", syncSession);
     };
   }, []);
-  const refreshProfile = useCallback(async () => {
-    // Supabase saves the session before this runs. The first authenticated
-    // request also creates/synchronizes the matching Trending Now member row.
-    // Retry transient database/network delays instead of failing after one
-    // empty response, which is especially common immediately after Google
-    // creates a new Supabase account.
-    let lastResult: Awaited<ReturnType<typeof meQuery.refetch>> | null = null;
-    for (let attempt = 0; attempt < 8; attempt++) {
-      try {
-        lastResult = await meQuery.refetch();
-        if (lastResult.data) return lastResult;
-      } catch (error) {
-        console.warn("[Auth] Member profile sync attempt failed:", error);
+  const refreshInFlightRef = useRef<Promise<Awaited<ReturnType<typeof meQuery.refetch>>> | null>(null);
+  const refreshProfile = useCallback(() => {
+    // Saving a Supabase session emits tp-chat-auth-change. The Google callback
+    // also asks for a profile refresh, so share one request/retry sequence
+    // instead of starting two competing refresh loops.
+    if (refreshInFlightRef.current) return refreshInFlightRef.current;
+    const task = (async () => {
+      let lastResult: Awaited<ReturnType<typeof meQuery.refetch>> | null = null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+          lastResult = await meQuery.refetch();
+          if (lastResult.data) return lastResult;
+        } catch (error) {
+          console.warn("[Auth] Member profile sync attempt failed:", error);
+        }
+        if (attempt < 7) await new Promise(resolve => window.setTimeout(resolve, 750));
       }
-      if (attempt < 7) await new Promise(resolve => window.setTimeout(resolve, 750));
-    }
-    return lastResult ?? meQuery.refetch();
+      return lastResult ?? meQuery.refetch();
+    })();
+    refreshInFlightRef.current = task;
+    void task.finally(() => {
+      if (refreshInFlightRef.current === task) refreshInFlightRef.current = null;
+    });
+    return task;
   }, [meQuery.refetch]);
 
   useEffect(() => {
