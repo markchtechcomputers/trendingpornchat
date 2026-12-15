@@ -132,7 +132,7 @@ export const appRouter = router({
           const uploaded = await storagePutPublic(objectName, data, mime);
           url = uploaded.url;
         }
-        return { url, storageKey, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
+        return { url: url || "", storageKey, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(async ({ ctx, input }) => {
