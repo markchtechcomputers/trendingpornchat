@@ -41,12 +41,12 @@ export default function PWAInstallPrompt() {
       if (!userId || localStorage.getItem(REGISTRATION_PENDING_KEY) !== "true") return;
 
       const shownKey = SHOWN_PREFIX + userId;
-      localStorage.removeItem(REGISTRATION_PENDING_KEY);
-      if (localStorage.getItem(shownKey) === "true") return;
 
-      // Record before displaying so reloads or repeated auth events cannot
-      // show the same registration prompt again.
-      localStorage.setItem(shownKey, "true");
+      // A pending registration explicitly requests the install prompt.
+      // Clear stale markers from earlier missed displays, then consume the
+      // pending flag only after confirming the saved Supabase session.
+      localStorage.removeItem(shownKey);
+      localStorage.removeItem(REGISTRATION_PENDING_KEY);
       setVisible(true);
       setShowIOSHelp(!installEvent);
     };
@@ -90,8 +90,13 @@ export default function PWAInstallPrompt() {
     }
     try {
       await installEvent.prompt();
-      await installEvent.userChoice;
-      setVisible(false);
+      const choice = await installEvent.userChoice;
+      if (choice.outcome === "accepted") {
+        setVisible(false);
+      } else {
+        // Keep the install card available so the user can retry.
+        setShowIOSHelp(true);
+      }
     } catch (error) {
       console.warn("PWA installation prompt could not be opened:", error);
       setShowIOSHelp(true);
