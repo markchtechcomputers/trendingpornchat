@@ -10,8 +10,8 @@ android {
         applicationId = "top.trendingporn.chat"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.0.1"
+        versionCode = 7
+        versionName = "2.0.2"
         buildConfigField("String", "SUPABASE_URL", "\"https://voktoxsxbyzhfmthmuzn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_Y38R3cWY9x5vunVJ1us4jQ_QO4uXMoW\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("googleWebClientId").orNull ?: ""}\"")
