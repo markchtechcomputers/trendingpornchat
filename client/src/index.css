@@ -2170,3 +2170,53 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .signin-screen-glass .auth-mode-tabs-bottom{margin-top:10px!important;gap:7px!important;}
   .signin-screen-glass .auth-mode-tabs-bottom button{height:36px!important;min-height:36px!important;}
 }
+
+
+/* Trending Now auth palette: deep navy and white, replacing red accents */
+.signin-screen-glass{
+  background:#071321!important;
+  color:#ffffff!important;
+}
+.signin-screen-glass .auth-mode-tabs-bottom button,
+.signin-screen-glass .auth-mode-tabs button{
+  background:#10243a!important;
+  border-color:#29435e!important;
+  color:#ffffff!important;
+}
+.signin-screen-glass .auth-mode-tabs-bottom button.active,
+.signin-screen-glass .auth-mode-tabs button.active{
+  background:#174b7a!important;
+  border-color:#2b6598!important;
+  color:#ffffff!important;
+  box-shadow:0 3px 12px rgba(23,75,122,.35)!important;
+}
+.signin-screen-glass .auth-submit.btn-primary,
+.signin-screen-glass button.auth-submit{
+  background:#174b7a!important;
+  border:1px solid #2b6598!important;
+  color:#ffffff!important;
+  box-shadow:0 4px 14px rgba(23,75,122,.28)!important;
+}
+.signin-screen-glass .login-forgot-row button,
+.signin-screen-glass .login-create-account button,
+.signin-screen-glass a{
+  color:#8fc5f5!important;
+}
+.signin-screen-glass .auth-input-wrap{
+  background:#102033!important;
+  border-color:#344b63!important;
+  color:#ffffff!important;
+}
+.signin-screen-glass .auth-input-wrap input{
+  color:#ffffff!important;
+  caret-color:#ffffff!important;
+}
+.signin-screen-glass .auth-google-button,
+.signin-screen-glass .google-signin-container{
+  color:#ffffff!important;
+}
+.signin-screen-glass .auth-mode-tabs-bottom button:focus-visible,
+.signin-screen-glass .auth-submit:focus-visible{
+  outline:2px solid #ffffff!important;
+  outline-offset:2px!important;
+}
