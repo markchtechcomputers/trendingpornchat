@@ -134,9 +134,9 @@ export default function Home() {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
-      // Start the original Google Identity Services sign-in prompt.
-      // Google returns an ID token; the existing auth layer validates it
-      // and saves the resulting session for the app's Supabase data access.
+      // Hand navigation to the same-origin Supabase OAuth route.
+      // Google owns the account chooser and callback; the app resumes only
+      // after Supabase returns a valid session to the site.
       await signInWithGoogle();
     } catch (error) {
       setGoogleBusy(false);
