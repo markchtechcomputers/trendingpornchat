@@ -2019,3 +2019,33 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .cm-view-once-expired{padding:10px 12px;border:1px dashed var(--cm-line);border-radius:10px}
 .cm-view-once-content{max-width:min(90vw,600px);max-height:85vh;overflow:auto;padding:18px;border-radius:14px;background:#fff}
 .cm-view-once-content .cm-message-images{max-width:min(80vw,560px)}
+
+
+/* Compact two-tab authentication switcher */
+.signin-screen-glass .auth-mode-tabs{
+  width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;
+  padding:5px;margin:0 0 25px;border:1px solid rgba(255,255,255,.16);
+  border-radius:15px;background:#171719;box-shadow:inset 0 1px 3px #0008;
+}
+.signin-screen-glass .auth-mode-tabs button{
+  min-height:48px;border:0;border-radius:11px;background:transparent;
+  color:#a8a8ad;font:700 15px "DM Sans",sans-serif;transition:background .18s,color .18s,box-shadow .18s;
+}
+.signin-screen-glass .auth-mode-tabs button.active{
+  background:#e50914;color:#fff;box-shadow:0 5px 16px #e5091438;
+}
+.signin-screen-glass .auth-mode-tabs button:focus-visible{
+  outline:2px solid #fff;outline-offset:2px;
+}
+.signin-screen-glass .google-signin-container{
+  width:100%;min-height:54px;display:flex;align-items:center;justify-content:center;
+  margin:0 auto;overflow:hidden;
+}
+.signin-screen-glass .google-signin-container iframe{max-width:100%!important;}
+.signin-screen-glass .login-or{margin:20px 0 15px;}
+.signin-screen-glass .signin-card-auth .heading{margin-bottom:12px!important;}
+.signin-screen-glass .signin-card-auth .signin-description{margin-bottom:22px;}
+@media(max-width:520px){
+  .signin-screen-glass .auth-mode-tabs{margin-bottom:22px;}
+  .signin-screen-glass .auth-mode-tabs button{min-height:46px;font-size:14px;}
+}
