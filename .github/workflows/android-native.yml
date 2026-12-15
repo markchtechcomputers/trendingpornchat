@@ -7,7 +7,7 @@ on:
       - "android-native/**"
       - ".github/workflows/android-native.yml"
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,19 +31,31 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/trendingnow-release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/trendingnow-release.jks" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_ALIAS=trendingnow" >> "$GITHUB_ENV"
-          else
-            echo "::error::Release signing secrets are not configured; refusing to produce an un-updatable APK."
-            exit 1
-          fi
-      - name: Build native debug APK
-        run: gradle assembleDebug
-      - name: Upload signed development APK
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/trendingnow-release.jks"
+          test -s "$RUNNER_TEMP/trendingnow-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/trendingnow-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=trendingnow" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed native APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Prepare browser download
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/trending-now.apk"
+          test -s "$RUNNER_TEMP/trending-now.apk"
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: trending-now-native-debug
-          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          name: trending-now-android-apk
+          path: ${{ runner.temp }}/trending-now.apk
           if-no-files-found: error
+      - name: Publish APK download for the website
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: native-v2.0.1
+          name: Trending Now Android 2.0.1
+          target_commitish: ${{ github.sha }}
+          files: ${{ runner.temp }}/trending-now.apk
+          make_latest: true
+          overwrite_files: true
