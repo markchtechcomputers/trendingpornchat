@@ -2772,3 +2772,17 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   border-color:#2457d6!important;
   box-shadow:0 0 0 3px rgba(36,87,214,.12)!important;
 }
+
+
+/* Keep the authentication content in its natural order: logo, heading, then form. */
+.trending-login-page .login-wrapper{
+  display:flex!important;
+  flex-direction:column!important;
+}
+.trending-login-page .logo-wrap{order:0!important;}
+.trending-login-page .heading{
+  order:0!important;
+  color:#111111!important;
+  text-align:center!important;
+}
+.trending-login-page .signin-description{order:0!important;text-align:center!important;}
