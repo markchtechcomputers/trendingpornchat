@@ -142,7 +142,7 @@ export default function Home() {
     return () => window.removeEventListener("tp-chat-auth-error", showAuthError);
   }, []);
   useEffect(() => {
-    if (signedIn || authMode !== "login" || !googleButtonRef.current) return;
+    if (signedIn || (authMode !== "login" && authMode !== "signup") || !googleButtonRef.current) return;
     let active = true;
     let rawNonce = "";
     const mountGoogleButton = async () => {
@@ -408,6 +408,7 @@ export default function Home() {
           {authMode !== "recovery" && <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
           <button className="auth-submit btn-primary" type="submit" disabled={authBusy} aria-live="polite">{authBusy && <span className="auth-loading-spinner" aria-hidden="true"/>}<span>{authBusy ? "Please wait, processing your account…" : authMode === "signup" ? "Create account" : authMode === "forgot" ? "Send reset link" : "Update password"}</span></button>
         </form>
+        {authMode === "signup" && <><div className="login-or divider"><span>OR</span></div><div className="google-signin-container" ref={googleButtonRef} aria-label="Continue with Google" /></>}
         {(authMode === "forgot" || authMode === "recovery") && <div className="login-create-account footer-text"><button type="button" onClick={() => {setAuthMode("login");setShowEmailLogin(true);setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Back to sign in</button></div>}
       </>}
     </section>
