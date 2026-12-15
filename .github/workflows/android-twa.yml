@@ -22,10 +22,20 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v4
-      - name: Configure Bubblewrap to use the installed JDK and Android SDK
+      - name: Prepare Android SDK layout for Bubblewrap
         run: |
+          sdkmanager "platform-tools"
+          mkdir -p "$RUNNER_TEMP/bubblewrap-android-sdk/bin"
+          for entry in build-tools platforms platform-tools licenses cmdline-tools; do
+            if [ -d "$ANDROID_HOME/$entry" ]; then
+              ln -s "$ANDROID_HOME/$entry" "$RUNNER_TEMP/bubblewrap-android-sdk/$entry"
+            fi
+          done
+          test -d "$RUNNER_TEMP/bubblewrap-android-sdk/bin"
+          test -d "$RUNNER_TEMP/bubblewrap-android-sdk/platform-tools"
           mkdir -p "$HOME/.bubblewrap"
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$RUNNER_TEMP/bubblewrap-android-sdk" > "$HOME/.bubblewrap/config.json"
+          cat "$HOME/.bubblewrap/config.json"
       - name: Install Bubblewrap
         run: npm install --global @bubblewrap/cli
       - name: Check TWA configuration
