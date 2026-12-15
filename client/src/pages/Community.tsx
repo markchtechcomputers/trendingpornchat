@@ -52,7 +52,7 @@ export default function Community(){
  const sendDM=trpc.community.sendMessage.useMutation({onSuccess:async()=>{setDraft("");setChatImages([]);setReplyTo(null);setViewOnce(false);await dmQ.refetch();},onError:e=>toast.error(e.message)});
  const join=trpc.community.joinChannel.useMutation({onSuccess:async(_data,vars)=>{const refreshed=await channelsQ.refetch();const joinedChannel=(refreshed.data||[]).find(c=>c.id===vars.channelId);if(joinedChannel){setSelectedChannel(joinedChannel);setSelectedFriend(null);setTab("channels");}toast.success("Joined channel");},onError:e=>toast.error(e.message)});
  const leave=trpc.community.leaveChannel.useMutation({onSuccess:async()=>{setSelectedChannel(null);await channelsQ.refetch();}});
- const sendCM=trpc.community.sendChannelMessage.useMutation({onSuccess:async()=>{setDraft("");setChatImages([]);setReplyTo(null);await channelQ.refetch();},onError:e=>toast.error(e.message)});
+ const sendCM=trpc.community.sendChannelMessage.useMutation({onSuccess:async()=>{setDraft("");setChatImages([]);setReplyTo(null);setViewOnce(false);await channelQ.refetch();},onError:e=>toast.error(e.message)});
  const create=trpc.community.createChannel.useMutation({onSuccess:async()=>{setFormOpen(false);setChannelName("");setChannelDescription("");await channelsQ.refetch();toast.success("Channel created");},onError:e=>toast.error(e.message)});
  const update=trpc.community.updateChannel.useMutation({onSuccess:async()=>{setFormOpen(false);setEditing(null);await channelsQ.refetch();toast.success("Channel updated");},onError:e=>toast.error(e.message)});
  const remove=trpc.community.deleteChannel.useMutation({onSuccess:async()=>{setSelectedChannel(null);setFormOpen(false);await channelsQ.refetch();toast.success("Channel deleted");}});
