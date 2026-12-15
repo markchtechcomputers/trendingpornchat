@@ -3,7 +3,7 @@ import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, getCommunityChannelMemberIds, createChannelPost, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
+import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, getCommunityChannelMemberIds, createChannelPost, createChannelPostComment, deleteChannelPostComment, getChannelPostComments, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
 import { storagePutPublic } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction } from "./db";
@@ -91,6 +91,21 @@ export const appRouter = router({
         const result = await togglePostReaction(input.postId, ctx.user.id, input.emoji);
         if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
         return result;
+      }),
+    comments: protectedProcedure.input(z.object({ postId: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        try { return await getChannelPostComments(input.postId); }
+        catch (error) { throw new TRPCError({ code: "NOT_FOUND", message: error instanceof Error ? error.message : "Comments could not be loaded." }); }
+      }),
+    addComment: protectedProcedure.input(z.object({ postId: z.number().int().positive(), content: z.string().trim().min(1).max(2000) }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await createChannelPostComment(input.postId, ctx.user.id, input.content); }
+        catch (error) { throw new TRPCError({ code: "NOT_FOUND", message: error instanceof Error ? error.message : "Comment could not be added." }); }
+      }),
+    deleteComment: protectedProcedure.input(z.object({ commentId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await deleteChannelPostComment(input.commentId, ctx.user.id, ctx.user.role === "admin"); }
+        catch (error) { throw new TRPCError({ code: "FORBIDDEN", message: error instanceof Error ? error.message : "Comment could not be deleted." }); }
       }),
     report: protectedProcedure.input(z.object({ postId: z.number().int().positive(), reason: reportReason, details: z.string().trim().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
