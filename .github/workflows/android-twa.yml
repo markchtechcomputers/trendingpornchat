@@ -34,16 +34,16 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > android-keystore.jks
       - name: Generate Android project
-        run: bubblewrap update --skipVersionUpgrade --manifest=.
+        run: bubblewrap update --skipVersionUpgrade
       - name: Build signed APK and AAB
         if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: bubblewrap build --manifest=.
+        run: bubblewrap build
       - name: Build unsigned packages when release key is not configured
         if: env.HAS_RELEASE_KEY != 'true'
-        run: bubblewrap build --skipSigning --manifest=.
+        run: bubblewrap build --skipSigning
       - name: Upload Android packages
         uses: actions/upload-artifact@v4
         with:
