@@ -53,8 +53,8 @@ jobs:
       - name: Publish APK download for the website
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: native-v2.0.3
-          name: Trending Now Android 2.0.3
+          tag_name: native-v2.0.4
+          name: Trending Now Android 2.0.4
           target_commitish: ${{ github.sha }}
           files: ${{ runner.temp }}/trending-now.apk
           make_latest: true
