@@ -116,7 +116,7 @@ async function sendOne(subscription: StoredPushSubscription, payload: PushPayloa
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
       TTL: "86400",
-      Urgency: "normal",
+      Urgency: "high",
     },
     body: encryptPayload(subscription, payload),
     signal: AbortSignal.timeout(10000),
