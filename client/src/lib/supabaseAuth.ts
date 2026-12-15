@@ -189,14 +189,22 @@ export async function updatePassword(password: string) {
 export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
 
 
-// Google sign-in uses a normal top-level Supabase OAuth redirect.
-// This leaves the account chooser, consent screen, and navigation entirely to
-// Google/Supabase. No GIS popup, One Tap prompt, iframe, or competing callback.
-export async function signInWithGoogle(): Promise<void> {
-  // Same-origin route builds the Supabase authorize URL using the proxy's
-  // public HTTPS origin, avoiding localhost/internal HTTP redirect mismatches.
-  window.location.assign("/api/auth/google");
-}export function signOut() { save(null); }
+// Google Identity Services returns a Google-issued ID token directly.
+// Supabase verifies that token and creates the app session; users never land
+// on a Supabase-hosted sign-in page.
+export async function signInWithGoogleCredential(idToken: string, nonce: string): Promise<void> {
+  if (!idToken) throw new Error("Google did not return an ID token. Please try again.");
+  const data = await request("token?grant_type=id_token", {
+    provider: "google",
+    id_token: idToken,
+    nonce,
+  });
+  if (!data.access_token || !data.refresh_token || !data.user) {
+    throw new Error("Google sign-in did not return a valid session.");
+  }
+  save(normalize(data));
+}
+export function signOut() { save(null); }
 export function currentSession() { return read(); }
 
 
