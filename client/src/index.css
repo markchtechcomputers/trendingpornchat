@@ -2786,3 +2786,13 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   text-align:center!important;
 }
 .trending-login-page .signin-description{order:0!important;text-align:center!important;}
+
+
+/* Keep the sign-in and registration headings readable on the light card. */
+.trending-login-page .signin-card-auth .heading,
+.trending-login-page .signin-card-auth h1,
+.trending-login-page .signin-card-auth h1 em {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  opacity: 1 !important;
+}
