@@ -29,8 +29,8 @@ class TrendingApi(private val auth: SupabaseAuth) {
 
     suspend fun query(name: String, input: JSONObject = JSONObject()): JSONObject = withContext(Dispatchers.IO) {
         val token = auth.accessToken()
-        val encoded = URLEncoder.encode(JSONObject().put("json", input).toString(), "UTF-8")
-        val request = Request.Builder().url(endpoint + name + "?input=" + encoded)
+        val encoded = if (input.length() == 0) "" else "?input=" + URLEncoder.encode(JSONObject().put("json", input).toString(), "UTF-8")
+        val request = Request.Builder().url(endpoint + name + encoded)
             .header("Authorization", "Bearer $token").get().build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
