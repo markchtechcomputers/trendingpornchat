@@ -20,6 +20,7 @@ type DbSettings = {
 type DbGroupMessage = { id: number; author_id: number; content: string; is_hidden: boolean; created_at: string };
 type DbPost = { id: number; content: string; author_id: number; is_hidden: boolean; created_at: string };
 type DbReaction = { id: number; post_id: number; user_id: number; emoji: string; created_at: string };
+type DbPostComment = { id:number; post_id:number; author_id:number; content:string; created_at:string };
 type DbReport = {
   id: number; post_id: number; reporter_id: number; reason: "underage" | "nonconsensual" | "illegal" | "other";
   details: string | null; status: "open" | "resolved"; resolved_by: number | null;
@@ -313,9 +314,10 @@ export async function getChannelFeed(viewerId: number) {
   if (!posts.length) return [];
   const ids = posts.map(post => post.id);
   const authorIds = [...new Set(posts.map(post => post.author_id))];
-  const [authors, reactions] = await Promise.all([
+  const [authors, reactions, comments] = await Promise.all([
     request<DbUser[]>("tp_chat_users", { query: `select=id,name&id=${filterIn(authorIds)}` }),
     request<DbReaction[]>("tp_chat_post_reactions", { query: `select=id,post_id,user_id,emoji,created_at&post_id=${filterIn(ids)}` }),
+    request<Pick<DbPostComment,"post_id">[]>("tp_chat_post_comments", { query: `select=post_id&post_id=${filterIn(ids)}` }),
   ]);
   return posts.map(post => {
     const postReactions = reactions.filter(reaction => reaction.post_id === post.id);
@@ -326,8 +328,32 @@ export async function getChannelFeed(viewerId: number) {
       authorName: authors.find(author => author.id === post.author_id)?.name || "Trending Now Admin",
       reactions: [...totals.entries()].map(([emoji, total]) => ({ emoji, count: total })),
       myReaction: postReactions.find(reaction => reaction.user_id === viewerId)?.emoji ?? null,
+      commentCount: comments.filter(comment => comment.post_id === post.id).length,
     };
   });
+}
+export async function getChannelPostComments(postId:number) {
+  const posts=await request<Pick<DbPost,"id">[]>("tp_chat_channel_posts",{query:`select=id&id=eq.${postId}&is_hidden=eq.false&limit=1`});
+  if(!posts.length) throw new Error("This post is no longer available.");
+  const rows=await request<DbPostComment[]>("tp_chat_post_comments",{query:`select=id,post_id,author_id,content,created_at&post_id=eq.${postId}&order=created_at.asc&limit=500`});
+  if(!rows.length)return [];
+  const authorIds=[...new Set(rows.map(row=>row.author_id))];
+  const authors=await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(authorIds)}`});
+  return rows.map(row=>({id:row.id,postId:row.post_id,authorId:row.author_id,content:row.content,createdAt:new Date(row.created_at),authorName:authors.find(author=>author.id===row.author_id)?.name||"Member",authorAvatarUrl:authors.find(author=>author.id===row.author_id)?.avatar_url||null}));
+}
+export async function createChannelPostComment(postId:number,authorId:number,content:string) {
+  const posts=await request<Pick<DbPost,"id">[]>("tp_chat_channel_posts",{query:`select=id&id=eq.${postId}&is_hidden=eq.false&limit=1`});
+  if(!posts.length)throw new Error("This post is no longer available.");
+  const rows=await request<DbPostComment[]>("tp_chat_post_comments",{method:"POST",body:{post_id:postId,author_id:authorId,content:content.trim()},prefer:"return=representation"});
+  return {success:true,id:rows[0]?.id};
+}
+export async function deleteChannelPostComment(commentId:number,userId:number,isAdmin:boolean) {
+  const rows=await request<DbPostComment[]>("tp_chat_post_comments",{query:`select=id,post_id,author_id,content,created_at&id=eq.${commentId}&limit=1`});
+  const comment=rows[0];if(!comment)throw new Error("This comment is no longer available.");
+  if(!isAdmin&&comment.author_id!==userId)throw new Error("You can delete only comments you wrote.");
+  const deleted=await request<DbPostComment[]>("tp_chat_post_comments",{method:"DELETE",query:`id=eq.${commentId}${isAdmin?"":`&author_id=eq.${userId}`}`,prefer:"return=representation"});
+  if(!deleted.length)throw new Error("Comment could not be deleted.");
+  return {success:true,postId:comment.post_id};
 }
 export async function createChannelPost(authorId: number, content: string) {
   await request<DbPost[]>("tp_chat_channel_posts", {
