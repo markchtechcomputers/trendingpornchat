@@ -411,6 +411,13 @@ export default function Home() {
         </div>
       </>}
     </section>
+    <a
+      href="https://github.com/markchtechcomputers/trendingpornchat/releases/latest/download/trending-now.apk"
+      className="native-app-install-link"
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10, margin: "18px auto 28px", padding: "12px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,.22)", background: "#172426", color: "#fff", fontWeight: 650, textDecoration: "none", boxShadow: "0 8px 28px rgba(0,0,0,.16)" }}
+    >
+      <Download size={18} /> Install Trending Now for Android
+    </a>
   </main>;
 
   return <main className="app-shell">
