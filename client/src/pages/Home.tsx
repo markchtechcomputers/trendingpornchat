@@ -18,7 +18,7 @@ let googleIdentityScript: Promise<void> | null = null;
 function loadGoogleIdentityScript(): Promise<void> {
   if (window.google?.accounts?.id) return Promise.resolve();
   if (!googleIdentityScript) {
-    googleIdentityScript = new Promise((resolve, reject) => {
+    googleIdentityScript = new Promise<void>((resolve, reject) => {
       const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
       const script = existing ?? document.createElement("script");
       const timeout = window.setTimeout(() => reject(new Error("Google sign-in is taking too long to load.")), 15000);
@@ -34,7 +34,7 @@ function loadGoogleIdentityScript(): Promise<void> {
       } else if (window.google?.accounts?.id) finish();
     }).catch(error => { googleIdentityScript = null; throw error; });
   }
-  return googleIdentityScript;
+  return googleIdentityScript!;
 }
 
 async function createGoogleNonce(): Promise<{ raw: string; hashed: string }> {
