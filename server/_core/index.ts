@@ -28,7 +28,9 @@ async function startServer() {
     if (!base || !key) return res.status(503).send("Google sign-in is not configured.");
     const authorize = new URL(`${base}/auth/v1/authorize`);
     authorize.searchParams.set("provider", "google");
-    authorize.searchParams.set("redirect_to", `${req.protocol}://${req.get("host")}`);
+    const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const protocol = forwardedProtocol || req.protocol;
+    authorize.searchParams.set("redirect_to", `${protocol}://${req.get("host")}`);
     authorize.searchParams.set("apikey", key);
     res.redirect(302, authorize.toString());
   });
