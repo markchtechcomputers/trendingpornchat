@@ -43,30 +43,30 @@ export function useAuth(_options?: UseAuthOptions) {
       window.removeEventListener("storage", syncSession);
     };
   }, []);
-  useEffect(() => {
-    let refreshing = false;
-    let active = true;
-    const refresh = async () => {
-      if (refreshing) return;
-      refreshing = true;
+  const refreshProfile = useCallback(async () => {
+    // Supabase saves the session before this runs. The first authenticated
+    // request also creates/synchronizes the matching Trending Now member row.
+    // Retry transient database/network delays instead of failing after one
+    // empty response, which is especially common immediately after Google
+    // creates a new Supabase account.
+    let lastResult: Awaited<ReturnType<typeof meQuery.refetch>> | null = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
       try {
-        // The Supabase session is saved before this event fires. Give the
-        // server a few chances to create/read the matching chat member row.
-        for (let attempt = 0; attempt < 5 && active; attempt++) {
-          const result = await meQuery.refetch();
-          if (result.data) break;
-          if (attempt < 4) await new Promise(resolve => window.setTimeout(resolve, 600));
-        }
-      } finally {
-        refreshing = false;
+        lastResult = await meQuery.refetch();
+        if (lastResult.data) return lastResult;
+      } catch (error) {
+        console.warn("[Auth] Member profile sync attempt failed:", error);
       }
-    };
+      if (attempt < 7) await new Promise(resolve => window.setTimeout(resolve, 750));
+    }
+    return lastResult ?? meQuery.refetch();
+  }, [meQuery.refetch]);
+
+  useEffect(() => {
+    const refresh = () => { void refreshProfile(); };
     window.addEventListener("tp-chat-auth-change", refresh);
-    return () => {
-      active = false;
-      window.removeEventListener("tp-chat-auth-change", refresh);
-    };
-  }, [utils]);
+    return () => window.removeEventListener("tp-chat-auth-change", refresh);
+  }, [refreshProfile]);
   const logout = useCallback(async () => {
     signOut();
     utils.auth.me.setData(undefined, null);
@@ -77,7 +77,7 @@ export function useAuth(_options?: UseAuthOptions) {
     loading: (meQuery.isLoading && !matchingCachedMember) || logoutMutation.isPending,
     error: meQuery.error ?? null,
     isAuthenticated: Boolean(meQuery.data ?? matchingCachedMember),
-    refresh: () => meQuery.refetch(),
+    refresh: refreshProfile,
     logout,
     requestPasswordReset,
     updatePassword,
