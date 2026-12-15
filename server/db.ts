@@ -490,8 +490,10 @@ export async function communityFriends(userId:number){
 export async function communityMessages(friendshipId:number,userId:number){
  if(!await friendshipFor(friendshipId,userId))throw new Error("Private chat requires an accepted friendship.");
  const rows=await request<DirectRow[]>("tp_chat_direct_messages",{query:`select=id,friendship_id,sender_id,content,created_at&friendship_id=eq.${friendshipId}&order=created_at.asc&limit=500`});
+ const receipts=rows.length?await request<Array<{message_id:number}>>("tp_chat_message_views",{query:`select=message_id&message_kind=eq.direct&user_id=eq.${userId}&message_id=${filterIn(rows.map(r=>r.id))}`}):[];
+ const viewed=new Set(receipts.map(r=>r.message_id));
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
- return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:maskViewedContent(r.content,r.sender_id!==userId&&viewed.has(r.id)),createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
 export async function sendCommunityMessage(friendshipId:number,userId:number,content:string){
  if(!await friendshipFor(friendshipId,userId))throw new Error("Accept the friend request before messaging.");
@@ -531,8 +533,10 @@ async function assertChannelMember(channelId:number,userId:number){
 export async function communityChannelMessages(channelId:number,userId:number){
  await assertChannelMember(channelId,userId);
  const rows=await request<ChannelMessageRow[]>("tp_chat_channel_messages",{query:`select=id,channel_id,sender_id,content,created_at&channel_id=eq.${channelId}&order=created_at.asc&limit=500`});
+ const receipts=rows.length?await request<Array<{message_id:number}>>("tp_chat_message_views",{query:`select=message_id&message_kind=eq.channel&user_id=eq.${userId}&message_id=${filterIn(rows.map(r=>r.id))}`}):[];
+ const viewed=new Set(receipts.map(r=>r.message_id));
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
- return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:maskViewedContent(r.content,r.sender_id!==userId&&viewed.has(r.id)),createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
 
 function maskViewedContent(content:string,viewed:boolean){
