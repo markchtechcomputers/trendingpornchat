@@ -1,0 +1,30 @@
+{
+  "packageId": "top.trendingporn.chat",
+  "host": "chat.trendingporn.top",
+  "name": "Trending Now",
+  "launcherName": "Trending Now",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#101b1d",
+  "themeColorDark": "#101b1d",
+  "navigationColor": "#101b1d",
+  "navigationColorDark": "#101b1d",
+  "navigationDividerColor": "#101b1d",
+  "navigationDividerColorDark": "#101b1d",
+  "backgroundColor": "#101b1d",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://chat.trendingporn.top/channel-avatar.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "android-keystore.jks",
+    "alias": "trendingnow"
+  },
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "minSdkVersion": 24,
+  "fallbackType": "customtabs",
+  "enableSiteSettingsShortcut": true,
+  "shortcuts": [],
+  "additionalTrustedOrigins": []
+}
