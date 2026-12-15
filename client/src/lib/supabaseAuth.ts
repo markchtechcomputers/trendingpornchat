@@ -193,13 +193,9 @@ export function isPasswordRecovery(){return typeof window!=="undefined"&&session
 // This leaves the account chooser, consent screen, and navigation entirely to
 // Google/Supabase. No GIS popup, One Tap prompt, iframe, or competing callback.
 export async function signInWithGoogle(): Promise<void> {
-  const { url, key } = configured();
-  const redirectTo = window.location.origin;
-  const authorize = new URL(`${url}/auth/v1/authorize`);
-  authorize.searchParams.set("provider", "google");
-  authorize.searchParams.set("redirect_to", redirectTo);
-  authorize.searchParams.set("apikey", key);
-  window.location.assign(authorize.toString());
+  // Same-origin route builds the Supabase authorize URL using the proxy's
+  // public HTTPS origin, avoiding localhost/internal HTTP redirect mismatches.
+  window.location.assign("/api/auth/google");
 }export function signOut() { save(null); }
 export function currentSession() { return read(); }
 
