@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -190,11 +192,11 @@ private fun NativeCommunityApp(auth:SupabaseAuth,onSignOut:()->Unit) {
     var friend by remember { mutableStateOf<JSONObject?>(null) }
     var channel by remember { mutableStateOf<JSONObject?>(null) }
     Scaffold(containerColor=Canvas,topBar={
-        TopBar(title=friend?.optString("name") ?: channel?.optString("name") ?: listOf("Your community","Chats","Groups","Your profile")[tab],onRefresh={refreshKey++},onSignOut=onSignOut)
+        TopBar(title=friend?.optString("name") ?: channel?.optString("name") ?: listOf("Your community","Chats","Groups","Discover","Your profile")[tab],onRefresh={refreshKey++},onSignOut=onSignOut)
     },bottomBar={
         NavigationBar(containerColor=Color.White) {
-            val labels=listOf("Home","Chats","Groups","Profile")
-            val icons=listOf(Icons.Default.Home,Icons.Default.ChatBubble,Icons.Default.Groups,Icons.Default.Person)
+            val labels=listOf("Home","Chats","Groups","Discover","Profile")
+            val icons=listOf(Icons.Default.Home,Icons.Default.ChatBubble,Icons.Default.Groups,Icons.Default.Search,Icons.Default.Person)
             labels.forEachIndexed { i,label -> NavigationBarItem(selected=tab==i,onClick={friend=null;channel=null;tab=i},icon={Icon(icons[i],contentDescription=label)},label={Text(label)}) }
         }
     }) { padding ->
@@ -204,6 +206,7 @@ private fun NativeCommunityApp(auth:SupabaseAuth,onSignOut:()->Unit) {
             tab==0 -> HomeFeedScreen(api,Modifier.padding(padding),refreshKey)
             tab==1 -> FriendsScreen(api,Modifier.padding(padding),refreshKey){friend=it}
             tab==2 -> ChannelsScreen(api,Modifier.padding(padding),refreshKey){channel=it}
+            tab==3 -> DiscoverScreen(api,Modifier.padding(padding),refreshKey)
             else -> ProfileScreen(api,auth,Modifier.padding(padding),onSignOut)
         }
     }
@@ -221,7 +224,7 @@ private fun TopBar(title:String,onRefresh:()->Unit,onSignOut:()->Unit) {
 @Composable
 private fun HomeFeedScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int) {
     var data by remember { mutableStateOf(JSONObject()) };var error by remember { mutableStateOf("") };var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(refreshKey){loading=true;error="";try{data=api.query("channel.feed")}catch(e:Exception){error=e.message ?: "Could not load feed."};loading=false}
+    LaunchedEffect(refreshKey){while(true){loading=true;error="";try{data=api.query("channel.feed")}catch(e:Exception){error=e.message ?: "Could not load feed."};loading=false;delay(5000)}}
     val posts=data.optJSONArray("posts") ?: data.optJSONArray("items") ?: JSONArray()
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("Trending Now",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Ink)
@@ -241,7 +244,7 @@ private fun HomeFeedScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int) {
 @Composable
 private fun FriendsScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int,onOpen:(JSONObject)->Unit) {
     var data by remember { mutableStateOf(JSONObject()) };var error by remember { mutableStateOf("") }
-    LaunchedEffect(refreshKey){try{data=api.query("community.friends")}catch(e:Exception){error=e.message ?: "Could not load chats."}}
+    LaunchedEffect(refreshKey){while(true){try{data=api.query("community.friends");error=""}catch(e:Exception){error=e.message ?: "Could not load chats."};delay(3000)}}
     val rows=data.optJSONArray("items") ?: data.optJSONArray("friends") ?: JSONArray()
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("Your conversations",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Ink)
@@ -256,7 +259,7 @@ private fun FriendsScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int,onOpe
 @Composable
 private fun ChannelsScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int,onOpen:(JSONObject)->Unit) {
     var data by remember { mutableStateOf(JSONObject()) };var error by remember { mutableStateOf("") }
-    LaunchedEffect(refreshKey){try{data=api.query("community.channels")}catch(e:Exception){error=e.message ?: "Could not load groups."}}
+    LaunchedEffect(refreshKey){while(true){try{data=api.query("community.channels");error=""}catch(e:Exception){error=e.message ?: "Could not load groups."};delay(4000)}}
     val rows=data.optJSONArray("items") ?: data.optJSONArray("channels") ?: JSONArray()
     val scope=rememberCoroutineScope()
     var joining by remember { mutableIntStateOf(0) }
@@ -285,7 +288,7 @@ private fun DirectChatScreen(api:TrendingApi,friend:JSONObject,modifier:Modifier
     var data by remember { mutableStateOf(JSONObject()) };var draft by remember { mutableStateOf("") };var error by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     suspend fun load(){data=api.query("community.messages",JSONObject().put("friendshipId",id))}
-    LaunchedEffect(id,refreshKey){try{load()}catch(e:Exception){error=e.message ?: "Could not load messages."}}
+    LaunchedEffect(id,refreshKey){while(true){try{load();error=""}catch(e:Exception){error=e.message ?: "Could not load messages."};delay(1500)}}
     val rows=data.optJSONArray("items") ?: data.optJSONArray("messages") ?: JSONArray()
     Column(modifier.fillMaxSize().padding(12.dp)) {
         TextButton(onClick=onBack){Text("← Back to chats")}
@@ -307,7 +310,7 @@ private fun ChannelChatScreen(api:TrendingApi,channel:JSONObject,modifier:Modifi
     var data by remember { mutableStateOf(JSONObject()) };var draft by remember { mutableStateOf("") };var error by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     suspend fun load(){data=api.query("community.channelMessages",JSONObject().put("channelId",id))}
-    LaunchedEffect(id,refreshKey){try{load()}catch(e:Exception){error=e.message ?: "Could not load group messages."}}
+    LaunchedEffect(id,refreshKey){while(true){try{load();error=""}catch(e:Exception){error=e.message ?: "Could not load group messages."};delay(1500)}}
     val rows=data.optJSONArray("items") ?: data.optJSONArray("messages") ?: JSONArray()
     Column(modifier.fillMaxSize().padding(12.dp)) {
         TextButton(onClick=onBack){Text("← Back to groups")}
@@ -319,6 +322,65 @@ private fun ChannelChatScreen(api:TrendingApi,channel:JSONObject,modifier:Modifi
             OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("Write a group message")},shape=RoundedCornerShape(14.dp))
             Spacer(Modifier.width(8.dp))
             Button(onClick={val text=draft.trim();if(text.isNotEmpty())scope.launch{try{api.mutate("community.sendChannelMessage",JSONObject().put("channelId",id).put("content",text));draft="";load();error=""}catch(e:Exception){error=e.message ?: "Message failed"}}}){Text("Send")}
+        }
+    }
+}
+
+
+@Composable
+private fun DiscoverScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int) {
+    var term by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(JSONArray()) }
+    var requests by remember { mutableStateOf(JSONArray()) }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableIntStateOf(0) }
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(refreshKey) {
+        while(true) {
+            try { requests=api.query("community.requests").optJSONArray("items") ?: JSONArray(); error="" }
+            catch(e:Exception) { error=e.message ?: "Could not load friend requests." }
+            delay(3500)
+        }
+    }
+    LaunchedEffect(term) {
+        if(term.trim().length>=2) {
+            delay(350)
+            try { results=api.query("community.searchUsers",JSONObject().put("q",term.trim())).optJSONArray("items") ?: JSONArray(); error="" }
+            catch(e:Exception) { error=e.message ?: "Search failed." }
+        } else results=JSONArray()
+    }
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Text("Find people",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Ink)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value=term,onValueChange={term=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search name or email")},leadingIcon={Icon(Icons.Default.Search,contentDescription=null)})
+        if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+        if(term.trim().length<2) Text("Enter at least two characters to search.",color=Color.Gray)
+        LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items((0 until results.length()).map{results.optJSONObject(it) ?: JSONObject()}) { item ->
+                val id=item.optInt("id")
+                DataCard(item.optString("name","Member"),item.optString("role","user").replaceFirstChar{it.uppercase()},Modifier.fillMaxWidth().clickable(enabled=busy==0) {
+                    scope.launch { busy=id; try { api.mutate("community.sendFriendRequest",JSONObject().put("userId",id)); error="Friend request sent." } catch(e:Exception) { error=e.message ?: "Could not send request." }; busy=0 }
+                })
+            }
+        }
+        Divider()
+        Text("Friend requests",fontSize=19.sp,fontWeight=FontWeight.Bold,color=Ink)
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items((0 until requests.length()).map{requests.optJSONObject(it) ?: JSONObject()}) { item ->
+                val user=item.optJSONObject("user") ?: JSONObject()
+                val requestId=item.optInt("id")
+                val incoming=item.optString("direction")=="incoming"
+                Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(user.optString("name","Member"),fontWeight=FontWeight.SemiBold,color=Ink)
+                        Text(if(incoming) "Wants to connect" else "Request sent",color=Color.Gray,fontSize=12.sp)
+                    }
+                    if(incoming) {
+                        TextButton(onClick={scope.launch{busy=requestId;try{api.mutate("community.respondFriendRequest",JSONObject().put("requestId",requestId).put("accept",true));requests=api.query("community.requests").optJSONArray("items")?:JSONArray()}catch(e:Exception){error=e.message?: "Could not accept request."};busy=0}},enabled=busy==0){Text("Accept")}
+                        TextButton(onClick={scope.launch{busy=requestId;try{api.mutate("community.respondFriendRequest",JSONObject().put("requestId",requestId).put("accept",false));requests=api.query("community.requests").optJSONArray("items")?:JSONArray()}catch(e:Exception){error=e.message?: "Could not decline request."};busy=0}} ,enabled=busy==0){Text("Decline")}
+                    }
+                }
+            }
         }
     }
 }
