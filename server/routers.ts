@@ -123,8 +123,16 @@ export const appRouter = router({
         const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
         const extension = extensions[mime];
         const objectName = `community/media-${Date.now()}-${crypto.randomUUID()}.${extension}`;
-        const uploaded = input.viewOnce ? await storagePutPrivate(objectName, data, mime) : await storagePutPublic(objectName, data, mime);
-        return { url: input.viewOnce ? null : uploaded.url, storageKey: input.viewOnce ? uploaded.key : null, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
+        let url: string | null = null;
+        let storageKey: string | null = null;
+        if (input.viewOnce) {
+          const uploaded = await storagePutPrivate(objectName, data, mime);
+          storageKey = uploaded.key;
+        } else {
+          const uploaded = await storagePutPublic(objectName, data, mime);
+          url = uploaded.url;
+        }
+        return { url, storageKey, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(async ({ ctx, input }) => {
