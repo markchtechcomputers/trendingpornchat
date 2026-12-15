@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "top.trendingporn.chat",
+      "sha256_cert_fingerprints": [
+        "19:85:DC:81:F3:2C:7C:AE:90:6B:DC:ED:3D:29:2D:59:D7:11:B1:1E:1D:09:22:39:A7:0B:B9:36:0D:C8:FE:CB"
+      ]
+    }
+  }
+]
