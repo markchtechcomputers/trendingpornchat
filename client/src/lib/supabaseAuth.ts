@@ -120,17 +120,38 @@ async function refreshAccessToken(): Promise<string | null> {
       const authError = error instanceof AuthRequestError ? error : null;
       const code = authError?.code?.toLowerCase() ?? "";
       const message = error instanceof Error ? error.message.toLowerCase() : "";
-      const permanentlyInvalid = authError?.status === 400 && (
-        ["invalid_grant", "refresh_token_not_found", "invalid_refresh_token", "refresh_token_already_used"].includes(code) ||
+
+      // Another browser window may have rotated the refresh token while this
+      // request was in flight. Always use the newer saved session if it exists.
+      const latestAfterFailure = read();
+      if (latestAfterFailure && latestAfterFailure.refresh_token !== latest.refresh_token) {
+        if (latestAfterFailure.expires_at > Math.floor(Date.now() / 1000)) {
+          return latestAfterFailure.access_token;
+        }
+        return refreshAccessToken();
+      }
+
+      // A reused token can be reported during a cross-window refresh race.
+      // Never erase a Windows/PWA user's saved login for that ambiguous case.
+      const definitelyInvalid = authError?.status === 400 && (
+        ["invalid_grant", "refresh_token_not_found", "invalid_refresh_token"].includes(code) ||
         message.includes("refresh token not found") ||
         message.includes("invalid refresh token")
       );
-      if (permanentlyInvalid) {
+      if (definitelyInvalid) {
+        // Re-check immediately before clearing; a second window may have
+        // completed a successful rotation since the previous read.
+        const finalSession = read();
+        if (finalSession && finalSession.refresh_token !== latest.refresh_token) {
+          return finalSession.expires_at > Math.floor(Date.now() / 1000)
+            ? finalSession.access_token
+            : refreshAccessToken();
+        }
         save(null);
         return null;
       }
 
-      console.warn("[Auth] Session refresh temporarily failed; keeping the saved login:", error);
+      console.warn("[Auth] Session refresh failed; preserving the saved login for retry:", error);
       const stillCurrent = read();
       return stillCurrent && stillCurrent.expires_at > Math.floor(Date.now() / 1000)
         ? stillCurrent.access_token
