@@ -16,6 +16,35 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/link-preview", async (req, res) => {
+    const raw = typeof req.query.url === "string" ? req.query.url : "";
+    let target: URL;
+    try {
+      target = new URL(raw);
+      if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) throw new Error("Invalid URL");
+    } catch {
+      return res.status(400).json({ error: "A valid public HTTP or HTTPS link is required." });
+    }
+    try {
+      const endpoint = new URL("https://api.microlink.io/");
+      endpoint.searchParams.set("url", target.toString());
+      endpoint.searchParams.set("palette", "false");
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(9000), headers: { Accept: "application/json" } });
+      if (!response.ok) return res.status(502).json({ error: "Preview provider unavailable." });
+      const result = await response.json() as { status?: string; data?: { title?: unknown; description?: unknown; image?: { url?: unknown }; publisher?: unknown } };
+      if (result.status !== "success" || !result.data) return res.status(404).json({ error: "No preview available for this link." });
+      const data = result.data;
+      res.set("Cache-Control", "public, max-age=900, stale-while-revalidate=3600").json({
+        title: typeof data.title === "string" ? data.title.slice(0, 300) : "",
+        description: typeof data.description === "string" ? data.description.slice(0, 600) : "",
+        image: typeof data.image?.url === "string" ? data.image.url : "",
+        publisher: typeof data.publisher === "string" ? data.publisher.slice(0, 120) : target.hostname,
+        url: target.toString(),
+      });
+    } catch {
+      res.status(502).json({ error: "Could not load this link preview." });
+    }
+  });
   app.get("/api/auth/google/config", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ clientId: process.env.GOOGLE_CLIENT_ID ?? "" });
   });
