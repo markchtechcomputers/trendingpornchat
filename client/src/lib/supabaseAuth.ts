@@ -167,7 +167,11 @@ export async function signInWithPassword(email: string, password: string, captch
 export async function signUp(email: string, password: string, captchaToken: string) {
   if (!captchaToken) throw new Error("Complete the security check before creating your account.");
   const data = await request("signup", { email, password, gotrue_meta_security: { captcha_token: captchaToken }, options: { emailRedirectTo: window.location.origin } });
+  // Remember successful registrations until the user has a session. This also
+  // covers email-confirmation signups where Supabase returns no access token yet.
+  localStorage.setItem("tp-chat-pwa-registration-pending", "true");
   if (data.access_token && data.refresh_token) save(normalize(data));
+  else window.dispatchEvent(new Event("tp-chat-auth-change"));
   return Boolean(data.access_token);
 }
 export async function requestPasswordReset(email: string, captchaToken: string) {
