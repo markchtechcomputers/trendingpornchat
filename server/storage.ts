@@ -43,7 +43,7 @@ async function uploadToForge(key: string, data: Buffer | Uint8Array | string, co
   const blob = typeof data === "string" ? new Blob([data], { type: contentType }) : new Blob([data as any], { type: contentType });
   const uploadResp = await fetch(s3Url, { method: "PUT", headers: { "Content-Type": contentType }, body: blob });
   if (!uploadResp.ok) throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
-  return { key, url: `/chat-media/${key.replace(/^public\\//, "")}` };
+  return { key, url: `/chat-media/${key.replace(/^public\//, "")}` };
 }
 
 async function uploadToSupabase(key: string, data: Buffer | Uint8Array | string, contentType: string) {
