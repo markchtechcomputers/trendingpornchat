@@ -61,16 +61,42 @@ function normalize(data: any): AuthSession {
 }
 
 export function consumeOAuthCallback() {
-  if (typeof window === "undefined" || !window.location.hash.includes("access_token=")) return;
+  if (typeof window === "undefined" || !window.location.hash) return;
   const params = new URLSearchParams(window.location.hash.slice(1));
   const access = params.get("access_token");
   const refresh = params.get("refresh_token");
-  if (access && refresh) {
-    const user: AuthSession["user"] = { id: params.get("user_id") || "", email: params.get("email") || undefined };
-    save({ access_token: access, refresh_token: refresh, expires_at: Number(params.get("expires_at")) || Math.floor(Date.now()/1000)+Number(params.get("expires_in")||3600), user });
-    if (params.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
+  const authError = params.get("error_description") || params.get("error");
+  if (authError) {
     window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: authError }));
+    return;
   }
+  if (!access || !refresh) return;
+
+  // Supabase's implicit OAuth callback returns a signed access token in the URL
+  // fragment. Read its subject only to associate the local cache; the server
+  // still verifies the token cryptographically on every authenticated request.
+  let userId = "";
+  let email: string | undefined;
+  try {
+    const payload = access.split(".")[1];
+    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string };
+    userId = decoded.sub || "";
+    email = decoded.email;
+  } catch {
+    window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: "Google returned an invalid sign-in response. Please try again." }));
+    return;
+  }
+
+  save({
+    access_token: access,
+    refresh_token: refresh,
+    expires_at: Number(params.get("expires_at")) || Math.floor(Date.now() / 1000) + Number(params.get("expires_in") || 3600),
+    user: { id: userId, email },
+  });
+  if (params.get("type") === "recovery") sessionStorage.setItem("tp-chat-password-recovery", "true");
+  // Remove tokens from the address bar immediately after saving the session.
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
 }
 consumeOAuthCallback();
 
@@ -163,127 +189,18 @@ export async function updatePassword(password: string) {
 export function isPasswordRecovery(){return typeof window!=="undefined"&&sessionStorage.getItem("tp-chat-password-recovery")==="true";}
 
 
-let googleIdentityReady: Promise<void> | null = null;
-let googleSignInResolve: (() => void) | null = null;
-let googleSignInReject: ((error: Error) => void) | null = null;
-
-async function createGoogleNonce() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const raw = btoa(String.fromCharCode(...bytes));
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-  const hashed = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-  return { raw, hashed };
-}
-
-async function prepareGoogleIdentity() {
-  if (googleIdentityReady) return googleIdentityReady;
-  googleIdentityReady = (async () => {
-    const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
-    if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
-    const config = await configResponse.json() as { clientId?: string };
-    if (!config.clientId) throw new Error("Google sign-in needs GOOGLE_CLIENT_ID configured on the chat service.");
-    const w = window as any;
-    if (!w.google?.accounts?.id) {
-      await new Promise<void>((resolve, reject) => {
-        const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
-        const script = existing ?? document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.dataset.googleIdentity = "true";
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Google sign-in could not load. Check your connection and try again."));
-        if (!existing) document.head.appendChild(script);
-      });
-    }
-    if (!w.google?.accounts?.id) throw new Error("Google sign-in did not initialize.");
-    // Supabase hashes the raw nonce before comparing it with the Google token claim.
-    // Google must receive the SHA-256 hash; Supabase must receive the original raw value.
-    const nonce = await createGoogleNonce();
-    w.google.accounts.id.initialize({
-      client_id: config.clientId,
-      nonce: nonce.hashed,
-      callback: async (response: { credential?: string }) => {
-        try {
-          if (!response.credential) throw new Error("Google did not return an identity token.");
-          const data = await request("token?grant_type=id_token", {
-            provider: "google",
-            id_token: response.credential,
-            nonce: nonce.raw,
-          });
-          save(normalize(data));
-          googleSignInResolve?.();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Google sign-in failed.";
-          googleSignInReject?.(new Error(message));
-          window.dispatchEvent(new CustomEvent("tp-chat-auth-error", { detail: message }));
-        } finally {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-          // Prepare a fresh one-time nonce for the next sign-in attempt.
-          googleIdentityReady = null;
-          void prepareGoogleIdentity().catch(error => console.warn("[Google sign-in] Could not refresh nonce:", error));
-        }
-      },
-      ux_mode: "popup",
-      auto_select: false,
-      use_fedcm_for_button: false,
-      button_auto_select: false,
-    });
-  })().catch(error => {
-    googleIdentityReady = null;
-    throw error;
-  });
-  return googleIdentityReady;
-}
-// Mount Google's official button so the browser receives a genuine Google sign-in
-// interaction. The One Tap prompt is not a reliable replacement for a clicked button.
-export async function mountGoogleSignInButton(container: HTMLElement) {
-  await prepareGoogleIdentity();
-  const google = (window as any).google;
-  container.innerHTML = "";
-  google.accounts.id.renderButton(container, {
-    type: "standard",
-    theme: "outline",
-    // Use Google's genuine button so a click opens Google's account chooser.
-    size: "large",
-    text: "continue_with",
-    shape: "rectangular",
-    logo_alignment: "left",
-    width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width || container.parentElement?.getBoundingClientRect().width || 320))),
-  });
-}
-
-// Warm up Google's library and fetch the public client ID as soon as this module loads.
-// This avoids waiting for network requests after the user clicks, which can cause browsers
-// to lose the user gesture and block Google's sign-in window.
-void prepareGoogleIdentity().catch(error => {
-  console.warn("[Google sign-in] Preload failed:", error);
-});
-
-export async function signInWithGoogle() {
-  // The identity script/config should already be loaded before the click.
-  await prepareGoogleIdentity();
-  return new Promise<void>((resolve, reject) => {
-    googleSignInResolve = resolve;
-    googleSignInReject = reject;
-    const google = (window as any).google;
-    try {
-      google.accounts.id.prompt((notification: any) => {
-        if (notification?.isNotDisplayed?.()) {
-          googleSignInResolve = null;
-          googleSignInReject = null;
-          reject(new Error("Google sign-in could not open. Allow pop-ups for chat.trendingporn.top and try again."));
-        }
-      });
-    } catch (error) {
-      googleSignInResolve = null;
-      googleSignInReject = null;
-      reject(error instanceof Error ? error : new Error("Google sign-in could not open."));
-    }
-  });
-}
-export function signOut() { save(null); }
+// Google sign-in uses a normal top-level Supabase OAuth redirect.
+// This leaves the account chooser, consent screen, and navigation entirely to
+// Google/Supabase. No GIS popup, One Tap prompt, iframe, or competing callback.
+export async function signInWithGoogle(): Promise<void> {
+  const { url, key } = configured();
+  const redirectTo = window.location.origin;
+  const authorize = new URL(`${url}/auth/v1/authorize`);
+  authorize.searchParams.set("provider", "google");
+  authorize.searchParams.set("redirect_to", redirectTo);
+  authorize.searchParams.set("apikey", key);
+  window.location.assign(authorize.toString());
+}export function signOut() { save(null); }
 export function currentSession() { return read(); }
 
 
