@@ -379,14 +379,6 @@ export default function Home() {
   if (auth.loading && hasUsableSavedSession) return <div className="loading-screen"><div className="loading-mark"><Icon /></div><p>Connecting to the channel…</p></div>;
 
   if (!signedIn) return <main className="signin-screen signin-screen-glass trending-login-page">
-    <a
-      href="https://github.com/markchtechcomputers/trendingpornchat/releases/latest/download/trending-now.apk"
-      className="native-app-install-link"
-      aria-label="Download and install Trending Now for Android"
-      style={{ position: "sticky", top: 10, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", gap: 11, width: "min(92%, 520px)", minHeight: 54, boxSizing: "border-box", margin: "12px auto 22px", padding: "13px 20px", borderRadius: 16, border: "1px solid rgba(255,255,255,.3)", background: "linear-gradient(110deg, #087fdb, #0757b8)", color: "#fff", fontWeight: 750, fontSize: 15, letterSpacing: ".01em", textDecoration: "none", boxShadow: "0 8px 26px rgba(0,91,190,.32)" }}
-    >
-      <Download size={21} strokeWidth={2.6} /> <span>Install Trending Now for Android</span> <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1 }}>›</span>
-    </a>
     <section className={"login-wrapper login-card signin-card-auth " + (authMode === "login" ? "login-choice" : "login-form-mode")} aria-labelledby="signin-title">
       <div className="logo-wrap"><div className="logo-box"><img src="/channel-avatar.png" alt="Trending Now" className="signin-brand-logo" /></div></div>
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
