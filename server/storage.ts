@@ -100,7 +100,7 @@ export async function storagePutPrivate(
     const uploaded = await uploadToForge(ensureSpacePrefix(key, "private/"), data, contentType);
     return { key: uploaded.key };
   }
-  const baseUrl = ENV.supabaseUrl.replace(/\\/+$/, "");
+  const baseUrl = ENV.supabaseUrl.replace(/\/+$/, "");
   const serviceKey = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
   if (!baseUrl || !serviceKey) throw new Error("Private chat media storage is not configured.");
   const encodedPath = key.split("/").map(encodeURIComponent).join("/");
@@ -137,10 +137,10 @@ export async function storageGetSignedUrl(relKey: string, expiresSeconds = 60): 
     if (!url) throw new Error("Storage did not return a download URL");
     return url;
   }
-  const baseUrl = ENV.supabaseUrl.replace(/\\/+$/, "");
+  const baseUrl = ENV.supabaseUrl.replace(/\/+$/, "");
   const serviceKey = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
   if (!baseUrl || !serviceKey) throw new Error("Private chat media storage is not configured.");
-  const objectKey = key.replace(/^private\\//, "");
+  const objectKey = key.replace(/^private\//, "");
   const encodedPath = objectKey.split("/").map(encodeURIComponent).join("/");
   const resp = await fetch(`${baseUrl}/storage/v1/object/sign/chat-media-private/${encodedPath}`, {
     method: "POST",
