@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
-import { isPasswordRecovery, mountTurnstileWidget } from "@/lib/supabaseAuth";
+import { currentSession, isPasswordRecovery, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
