@@ -1960,3 +1960,25 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 @media (prefers-reduced-motion: reduce) {
   .trending-login-page .google-loading-spinner { animation-duration: 1.5s !important; }
 }
+
+/* Member discussions under channel photo and video broadcasts. */
+.post-comments { margin-top: 10px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 8px; }
+.post-comments-toggle { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: var(--foreground, #334155); padding: 9px 2px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; text-align: left; }
+.post-comments-toggle span { margin-left: auto; color: var(--muted-foreground, #64748b); font-size: 12px; font-weight: 500; }
+.post-comments-panel { padding: 8px 0 2px; }
+.post-comments-empty { margin: 8px 0 12px; color: var(--muted-foreground, #64748b); font-size: 13px; }
+.post-comments-retry { border: 0; background: transparent; color: var(--primary, #4f46e5); padding: 8px 0; cursor: pointer; }
+.post-comments-list { display: grid; gap: 12px; margin: 8px 0 14px; }
+.post-comment { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.post-comment-avatar { width: 30px !important; height: 30px !important; flex: 0 0 30px; }
+.post-comment-body { min-width: 0; flex: 1; }
+.post-comment-body > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.post-comment-body strong { font-size: 12px; }
+.post-comment-body time { color: var(--muted-foreground, #64748b); font-size: 10px; }
+.post-comment-body p { margin: 3px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
+.post-comment-delete { border: 0; background: transparent; color: var(--muted-foreground, #64748b); padding: 5px; cursor: pointer; }
+.post-comment-form { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.post-comment-form input { min-width: 0; flex: 1; height: 40px; border: 1px solid var(--border, #e5e7eb); border-radius: 999px; background: var(--background, #fff); color: var(--foreground, #0f172a); padding: 0 14px; font: inherit; font-size: 13px; outline: none; }
+.post-comment-form input:focus { border-color: var(--primary, #6366f1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #6366f1) 15%, transparent); }
+.post-comment-send { min-height: 38px; border-radius: 999px !important; padding: 0 13px !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 520px) { .post-comment-form { gap: 6px; } .post-comment-send { padding: 0 10px !important; } }
