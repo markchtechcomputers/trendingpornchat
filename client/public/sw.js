@@ -46,7 +46,7 @@ self.addEventListener("push", (event) => {
     icon: "/channel-avatar.png",
     badge: "/channel-avatar.png",
     tag: payload.tag || "trending-now-update",
-    renotify: true,
+    renotify: false,
     requireInteraction: true,
     silent: false,
     vibrate: [250, 100, 250, 100, 350],
