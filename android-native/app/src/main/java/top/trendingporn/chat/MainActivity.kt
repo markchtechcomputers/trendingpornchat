@@ -12,6 +12,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,9 +85,7 @@ private fun NativeSignInScreen(auth: SupabaseAuth, onSignedIn: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().background(Canvas).padding(horizontal = 25.dp, vertical = 20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(76.dp).background(Ink, RoundedCornerShape(23.dp)), contentAlignment = Alignment.Center) {
-            Text("TN", color = Teal, fontSize = 27.sp, fontWeight = FontWeight.Black)
-        }
+        Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = "Trending Now logo", modifier = Modifier.size(84.dp))
         Spacer(Modifier.height(20.dp))
         Text(when(mode) { "signup" -> "Create account"; "forgot" -> "Reset password"; else -> "Welcome back" }, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(7.dp))
