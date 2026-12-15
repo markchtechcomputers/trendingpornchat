@@ -36,7 +36,7 @@ async function startServer() {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
   registerOAuthRoutes(app);
-  // tRPC API
+  // First-party URL for public community media. The bucket remains the source of truth.\n  app.get("/chat-media/*", async (req, res) => {\n    const raw = String((req.params as Record<string, string>)[0] || "");\n    let key = raw;\n    try { key = decodeURIComponent(raw); } catch { return res.status(400).end("Invalid media path"); }\n    if (!key || key.includes("..") || key.includes("\\\\") || key.includes("\\0")) return res.status(404).end();\n    const encoded = key.split("/").map(encodeURIComponent).join("/");\n    const base = ENV.supabaseUrl.replace(/\\\\/$/, "");\n    const secret = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;\n    if (!base || !secret) return res.status(503).end("Media storage unavailable");\n    try {\n      const upstream = await fetch(`${base}/storage/v1/object/public/chat-media/${encoded}`, { headers: { apikey: secret } });\n      if (!upstream.ok || !upstream.body) return res.status(upstream.status === 404 ? 404 : 502).end();\n      res.status(upstream.status);\n      for (const header of ["content-type", "content-length", "last-modified", "etag", "accept-ranges"]) { const value = upstream.headers.get(header); if (value) res.setHeader(header, value); }\n      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");\n      const bytes = Buffer.from(await upstream.arrayBuffer()); res.end(bytes);\n    } catch { res.status(502).end("Media delivery failed"); }\n  });\n  // tRPC API
   app.use(
     "/api/trpc",
     createExpressMiddleware({
