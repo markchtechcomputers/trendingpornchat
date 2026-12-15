@@ -8,7 +8,7 @@ type InstallPromptEvent = Event & {
 
 const SESSION_KEY = "tp-chat-supabase-session";
 const REGISTRATION_PENDING_KEY = "tp-chat-pwa-registration-pending";
-const SHOWN_PREFIX = "tp-chat-pwa-install-shown:";
+const DISMISSED_PREFIX = "tp-chat-pwa-install-dismissed:";
 
 function getSessionUserId(): string | null {
   try {
@@ -36,17 +36,23 @@ export default function PWAInstallPrompt() {
     setInstalled(standalone);
     if (standalone) return;
 
-    const maybeShowAfterRegistration = () => {
+    const maybeShowInstallPrompt = () => {
       const userId = getSessionUserId();
-      if (!userId || localStorage.getItem(REGISTRATION_PENDING_KEY) !== "true") return;
+      if (!userId) return;
 
-      const shownKey = SHOWN_PREFIX + userId;
+      const dismissedKey = DISMISSED_PREFIX + userId;
+      const justRegistered = localStorage.getItem(REGISTRATION_PENDING_KEY) === "true";
 
-      // A pending registration explicitly requests the install prompt.
-      // Clear stale markers from earlier missed displays, then consume the
-      // pending flag only after confirming the saved Supabase session.
-      localStorage.removeItem(shownKey);
-      localStorage.removeItem(REGISTRATION_PENDING_KEY);
+      // Show to an authenticated member who has not installed or dismissed
+      // the PWA yet. A fresh registration gets one fresh invitation even if
+      // an older dismissal marker exists from a previous account state.
+      if (justRegistered) {
+        localStorage.removeItem(dismissedKey);
+        localStorage.removeItem(REGISTRATION_PENDING_KEY);
+      } else if (localStorage.getItem(dismissedKey) === "true") {
+        return;
+      }
+
       setVisible(true);
       setShowIOSHelp(!installEvent);
     };
@@ -56,7 +62,7 @@ export default function PWAInstallPrompt() {
       setInstallEvent(event as InstallPromptEvent);
       setShowIOSHelp(false);
       // Do not display on ordinary visits or sign-ins. Registration is the trigger.
-      maybeShowAfterRegistration();
+      maybeShowInstallPrompt();
     };
 
     const onInstalled = () => {
@@ -66,14 +72,14 @@ export default function PWAInstallPrompt() {
       setShowIOSHelp(false);
     };
 
-    maybeShowAfterRegistration();
-    window.addEventListener("tp-chat-auth-change", maybeShowAfterRegistration);
-    window.addEventListener("storage", maybeShowAfterRegistration);
+    maybeShowInstallPrompt();
+    window.addEventListener("tp-chat-auth-change", maybeShowInstallPrompt);
+    window.addEventListener("storage", maybeShowInstallPrompt);
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("tp-chat-auth-change", maybeShowAfterRegistration);
-      window.removeEventListener("storage", maybeShowAfterRegistration);
+      window.removeEventListener("tp-chat-auth-change", maybeShowInstallPrompt);
+      window.removeEventListener("storage", maybeShowInstallPrompt);
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -81,7 +87,11 @@ export default function PWAInstallPrompt() {
 
   if (!visible || installed) return null;
 
-  const dismiss = () => setVisible(false);
+  const dismiss = () => {
+    const userId = getSessionUserId();
+    if (userId) localStorage.setItem(DISMISSED_PREFIX + userId, "true");
+    setVisible(false);
+  };
 
   const install = async () => {
     if (!installEvent) {
