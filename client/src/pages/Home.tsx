@@ -5,44 +5,10 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "wouter";
-import { currentSession, isPasswordRecovery, signInWithGoogleCredential, mountTurnstileWidget } from "@/lib/supabaseAuth";
+import { isPasswordRecovery, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
 import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
-
-declare global {
-  interface Window { google?: any; }
-}
-
-let googleIdentityScript: Promise<void> | null = null;
-function loadGoogleIdentityScript(): Promise<void> {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  if (!googleIdentityScript) {
-    googleIdentityScript = new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
-      const script = existing ?? document.createElement("script");
-      const timeout = window.setTimeout(() => reject(new Error("Google sign-in is taking too long to load.")), 15000);
-      const finish = () => { window.clearTimeout(timeout); resolve(); };
-      script.addEventListener("load", finish, { once: true });
-      script.addEventListener("error", () => { window.clearTimeout(timeout); reject(new Error("Google sign-in could not load. Check your connection.")); }, { once: true });
-      if (!existing) {
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.dataset.googleIdentity = "true";
-        document.head.appendChild(script);
-      } else if (window.google?.accounts?.id) finish();
-    }).catch(error => { googleIdentityScript = null; throw error; });
-  }
-  return googleIdentityScript!;
-}
-
-async function createGoogleNonce(): Promise<{ raw: string; hashed: string }> {
-  const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-  const hashed = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
-  return { raw, hashed };
-}
 
 const EMOJIS = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 const REASONS = [
@@ -129,7 +95,6 @@ export default function Home() {
   const [showAuthPassword,setShowAuthPassword]=useState(false);
   const [authBusy,setAuthBusy]=useState(false);
   const [googleBusy,setGoogleBusy]=useState(false);
-  const googleButtonRef = useRef<HTMLDivElement>(null);
   const [authNotice,setAuthNotice]=useState("");
   const [authCaptchaToken,setAuthCaptchaToken]=useState("");
 
@@ -141,61 +106,15 @@ export default function Home() {
     window.addEventListener("tp-chat-auth-error", showAuthError);
     return () => window.removeEventListener("tp-chat-auth-error", showAuthError);
   }, []);
-  useEffect(() => {
-    if (signedIn || (authMode !== "login" && authMode !== "signup") || !googleButtonRef.current) return;
-    let active = true;
-    let rawNonce = "";
-    const mountGoogleButton = async () => {
-      try {
-        const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
-        if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
-        const config = await configResponse.json() as { clientId?: string };
-        if (!config.clientId) throw new Error("Google sign-in is not configured on the chat server.");
-        const nonce = await createGoogleNonce();
-        rawNonce = nonce.raw;
-        await loadGoogleIdentityScript();
-        if (!active || !googleButtonRef.current || !window.google?.accounts?.id) return;
-        window.google.accounts.id.initialize({
-          client_id: config.clientId,
-          nonce: nonce.hashed,
-          auto_select: false,
-          callback: async (response: { credential?: string }) => {
-            if (!active) return;
-            setGoogleBusy(true);
-            try {
-              await signInWithGoogleCredential(response.credential || "", rawNonce);
-              // Keep the current React app mounted on mobile. A full-page
-              // reload immediately after Google's popup can leave some phone
-              // browsers showing a blank page while the session is restored.
-              const member = await auth.refresh();
-              if (!member.data) {
-                throw new Error("Google signed you in, but your Trending Now profile could not be loaded. Please refresh and try again.");
-              }
-              setGoogleBusy(false);
-              toast.success("Welcome to Trending Now!");
-              setAuthNotice("");
-            } catch (error) {
-              setGoogleBusy(false);
-              toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-            }
-          },
-        });
-        window.google.accounts.id.renderButton(googleButtonRef.current, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          text: "continue_with",
-          shape: "rectangular",
-          logo_alignment: "left",
-          width: Math.max(220, Math.min(360, Math.floor(googleButtonRef.current.clientWidth || 320))),
-        });
-      } catch (error) {
-        if (active) toast.error(error instanceof Error ? error.message : "Google sign-in could not load.");
-      }
-    };
-    void mountGoogleButton();
-    return () => { active = false; if (googleButtonRef.current) googleButtonRef.current.innerHTML = ""; };
-  }, [signedIn, authMode, showEmailLogin]);
+  const startGoogleSignIn = () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    setAuthNotice("");
+    // Use Supabase's first-party OAuth redirect rather than an embedded
+    // Google credential callback. This avoids blank-page/popup hand-off
+    // failures in mobile browsers and installed PWAs.
+    window.location.assign("/api/auth/google");
+  };
 
 
   useEffect(() => {
@@ -413,7 +332,10 @@ export default function Home() {
       </>}
       {(authMode === "login" || authMode === "signup") && <>
         <div className="login-or divider auth-google-divider"><span>OR</span></div>
-        <div className="google-signin-container auth-google-button" ref={googleButtonRef} aria-label="Continue with Google" />
+        <button type="button" className="google-signin-container auth-google-button" onClick={startGoogleSignIn} disabled={googleBusy} aria-label="Continue with Google">
+          {googleBusy ? <span className="auth-loading-spinner" aria-hidden="true" /> : <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 3.08 13.22l7.98 6.19C12.95 13.72 18.02 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.95 46.98 31.84 46.98 24.55z"/><path fill="#FBBC05" d="M11.06 28.59A14.4 14.4 0 0 1 10.3 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.55 3.08 10.78l7.98-6.19z"/><path fill="#34A853" d="M24 48c6.47 0 11.9-2.13 15.87-5.8l-7.73-6c-2.14 1.44-4.88 2.3-8.14 2.3-5.98 0-11.05-4.22-12.94-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>}
+          <span>{googleBusy ? "Connecting to Google…" : "Continue with Google"}</span>
+        </button>
         <div className="auth-mode-tabs auth-mode-tabs-bottom" role="tablist" aria-label="Account access">
           <button type="button" role="tab" aria-selected={authMode === "login"} className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign in</button>
           <button type="button" role="tab" aria-selected={authMode === "signup"} className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign up</button>
