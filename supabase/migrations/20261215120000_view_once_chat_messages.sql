@@ -9,5 +9,6 @@ create table if not exists public.tp_chat_message_views (
 );
 create index if not exists tp_chat_message_views_user_lookup_idx
   on public.tp_chat_message_views(user_id,message_kind,message_id);
+alter table public.tp_chat_message_views enable row level security;
 revoke all on table public.tp_chat_message_views from anon, authenticated;
 grant select,insert on table public.tp_chat_message_views to service_role;
