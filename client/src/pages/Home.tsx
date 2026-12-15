@@ -73,6 +73,8 @@ export default function Home() {
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [editingMedia, setEditingMedia] = useState<BroadcastMedia[]>([]);
   const [reactionMenuFor, setReactionMenuFor] = useState<number | null>(null);
+  const [commentsOpenFor, setCommentsOpenFor] = useState<number | null>(null);
+  const [commentDraft, setCommentDraft] = useState("");
   const reactionPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionPressStart = useRef<{x:number;y:number} | null>(null);
   const feedScrollRef = useRef<HTMLDivElement>(null);
@@ -168,6 +170,7 @@ export default function Home() {
 
   const settingsQuery = trpc.channel.settings.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2500, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const feedQuery = trpc.channel.feed.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
+  const postCommentsQuery = trpc.channel.comments.useQuery({ postId: commentsOpenFor ?? 0 }, { enabled: signedIn && commentsOpenFor !== null, retry: 1, refetchInterval: 3000, refetchOnWindowFocus: true });
   const groupMessagesQuery = trpc.channel.groupMessages.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
@@ -194,6 +197,8 @@ export default function Home() {
   const saveProfile = trpc.auth.updateProfile.useMutation({ onSuccess: async () => { toast.success("Your public profile was updated"); await utils.auth.me.invalidate(); }, onError: error => toast.error(error.message || "Profile could not be updated.") });
   const uploadAvatar = trpc.channel.uploadAvatar.useMutation({ onSuccess: async () => { toast.success("Channel picture updated"); setAvatarPreview(null); await utils.channel.settings.invalidate(); } });
   const react = trpc.channel.react.useMutation({ onSuccess: () => utils.channel.feed.invalidate() });
+  const addPostComment = trpc.channel.addComment.useMutation({ onSuccess: async () => { setCommentDraft(""); await Promise.all([postCommentsQuery.refetch(), utils.channel.feed.invalidate()]); }, onError: error => toast.error(error.message || "Comment could not be sent.") });
+  const deletePostComment = trpc.channel.deleteComment.useMutation({ onSuccess: async () => { await Promise.all([postCommentsQuery.refetch(), utils.channel.feed.invalidate()]); toast.success("Comment deleted"); }, onError: error => toast.error(error.message || "Comment could not be deleted.") });
   const report = trpc.channel.report.useMutation({ onSuccess: async () => { toast.success("Report sent to the admin team"); setModal(null); setReportId(null); setReportDetails(""); await utils.channel.feed.invalidate(); } });
   const resolveReport = trpc.channel.resolveReport.useMutation({ onSuccess: async () => { toast.success("Report marked reviewed"); await utils.channel.reports.invalidate(); } });
 
@@ -392,7 +397,24 @@ export default function Home() {
                         <div className="post-media-caption"><span>{item.type === "video" ? <FileVideo size={12} /> : <ImagePlus size={12} />}{item.label || `Media ${mediaIndex + 1}`}</span><div><a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.label}`} title="Open"><Link2 size={13} /></a><a href={item.url} download={item.fileName} aria-label={`Download ${item.label}`} title="Download"><Download size={13} /></a></div></div>
                       </div>)}</div>
                     </div>}
-                    <div className="post-footer"><div className="reaction-row">{reactionMenuFor === post.id && <>{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => { react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] }); setReactionMenuFor(null); }}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => { react.mutate({ postId: post.id, emoji }); setReactionMenuFor(null); }}>{emoji}</button>)}</div></>}</div><span className="post-reach"><MessageCircle size={13} /> {reactionMenuFor === post.id ? "Choose a reaction" : "Long-press to react"}</span></div>
+                    <div className="post-comments">
+  <button type="button" className="post-comments-toggle" aria-expanded={commentsOpenFor === post.id} onClick={() => { setCommentsOpenFor(current => current === post.id ? null : post.id); setCommentDraft(""); }}>
+    <MessageCircle size={15} /> {post.commentCount || 0} {post.commentCount === 1 ? "Comment" : "Comments"} <span>{commentsOpenFor === post.id ? "Hide" : "View / add comment"}</span>
+  </button>
+  {commentsOpenFor === post.id && <div className="post-comments-panel">
+    {postCommentsQuery.isLoading ? <p className="post-comments-empty">Loading comments…</p> : postCommentsQuery.isError ? <button type="button" className="post-comments-retry" onClick={() => void postCommentsQuery.refetch()}>Couldn’t load comments. Tap to retry.</button> : (postCommentsQuery.data || []).length === 0 ? <p className="post-comments-empty">No comments yet. Start the discussion.</p> : <div className="post-comments-list">
+      {(postCommentsQuery.data || []).map(comment => <div className="post-comment" key={comment.id}>
+        <MemberAvatar name={comment.authorName} className="post-comment-avatar" />
+        <div className="post-comment-body"><div><strong>{comment.authorName}</strong><time>{new Date(comment.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div><p>{comment.content}</p></div>
+        {(isAdmin || comment.authorId === auth.user?.id) && <button type="button" className="post-comment-delete" title="Delete comment" aria-label="Delete comment" disabled={deletePostComment.isPending} onClick={() => { if (window.confirm("Delete this comment?")) deletePostComment.mutate({ commentId: comment.id }); }}><Trash2 size={14}/></button>}
+      </div>)}
+    </div>}
+    <form className="post-comment-form" onSubmit={event => { event.preventDefault(); if (commentDraft.trim()) addPostComment.mutate({ postId: post.id, content: commentDraft.trim() }); }}>
+      <input aria-label="Write a comment" value={commentDraft} maxLength={2000} onChange={event => setCommentDraft(event.target.value)} placeholder="Write a comment…" />
+      <Button className="post-comment-send" type="submit" disabled={!commentDraft.trim() || addPostComment.isPending}><Send size={15}/>{addPostComment.isPending ? "Sending…" : "Send"}</Button>
+    </form>
+  </div>}
+</div><div className="post-footer"><div className="reaction-row">{reactionMenuFor === post.id && <>{post.reactions.filter(reaction => (EMOJIS as readonly string[]).includes(reaction.emoji)).map(reaction => <button key={reaction.emoji} className={`reaction-chip ${post.myReaction === reaction.emoji ? "selected" : ""}`} onClick={() => { react.mutate({ postId: post.id, emoji: reaction.emoji as typeof EMOJIS[number] }); setReactionMenuFor(null); }}><span>{reaction.emoji}</span><b>{reaction.count}</b></button>)}<div className="emoji-picker">{EMOJIS.filter(emoji => !post.reactions.some(item => item.emoji === emoji)).map(emoji => <button key={emoji} className="add-reaction" aria-label={`React with ${emoji}`} onClick={() => { react.mutate({ postId: post.id, emoji }); setReactionMenuFor(null); }}>{emoji}</button>)}</div></>}</div><span className="post-reach"><MessageCircle size={13} /> {reactionMenuFor === post.id ? "Choose a reaction" : "Long-press to react"}</span></div>
                   </div>
                 </article>;
               })() : (() => {
