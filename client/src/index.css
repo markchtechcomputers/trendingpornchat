@@ -2362,3 +2362,71 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   .trending-login-page .auth-google-divider{margin:10px 0 7px!important;}
   .trending-login-page .auth-mode-tabs-bottom{margin-top:10px!important;}
 }
+
+
+
+/* Trending Now authentication palette: charcoal, slate, electric blue and white. */
+.trending-login-page.signin-screen-glass{
+  background:radial-gradient(ellipse at 50% 0%,#1c2936 0%,#101820 58%,#0b1118 100%)!important;
+  color:#fff!important;
+}
+.trending-login-page.signin-screen-glass:before,
+.trending-login-page.signin-screen-glass:after{
+  background:radial-gradient(circle,rgba(37,137,232,.20),transparent 70%)!important;
+}
+.trending-login-page .login-orb{
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.12),rgba(37,137,232,.12) 60%,rgba(28,41,54,.08))!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  box-shadow:inset 0 0 18px rgba(255,255,255,.05),0 18px 48px rgba(0,0,0,.16)!important;
+}
+.trending-login-page .login-wrapper{
+  background:linear-gradient(155deg,#1c2936 0%,#151f2a 100%)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.trending-login-page .logo-box{
+  background:linear-gradient(145deg,#2589e8,#1c2936)!important;
+  border:1px solid rgba(255,255,255,.20)!important;
+  box-shadow:0 10px 30px rgba(37,137,232,.28)!important;
+}
+.trending-login-page .signin-card-auth .heading{color:#fff!important;}
+.trending-login-page .signin-description{color:#d5deea!important;}
+.trending-login-page .auth-field>span:first-child{color:#fff!important;}
+.trending-login-page .auth-input-wrap{
+  background:#101820!important;
+  border:1px solid #405267!important;
+  color:#d5deea!important;
+}
+.trending-login-page .auth-input-wrap:focus-within{
+  background:#101820!important;border-color:#2589e8!important;
+  box-shadow:0 0 0 3px rgba(37,137,232,.22)!important;
+}
+.trending-login-page .auth-input-wrap svg,
+.trending-login-page .auth-password-toggle{color:#a9c9e8!important;}
+.trending-login-page .auth-input-wrap .input-divider{border-color:#405267!important;}
+.trending-login-page .auth-input-wrap input{color:#fff!important;}
+.trending-login-page .auth-input-wrap input::placeholder{color:#9aaabd!important;}
+.trending-login-page .login-forgot-row button,
+.trending-login-page .login-create-account button{color:#70b7ff!important;}
+.trending-login-page .auth-captcha{color:#d5deea!important;}
+.trending-login-page .auth-submit.btn-primary{
+  background:linear-gradient(180deg,#2589e8 0%,#176fc4 100%)!important;
+  border:1px solid #58a8f5!important;color:#fff!important;
+  box-shadow:0 10px 25px rgba(37,137,232,.28),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.trending-login-page .auth-google-divider{color:#c2cedb!important;}
+.trending-login-page .auth-google-divider:before,
+.trending-login-page .auth-google-divider:after{background:linear-gradient(90deg,transparent,#536477,transparent)!important;}
+.trending-login-page .auth-mode-tabs-bottom{
+  background:#101820!important;border-color:#405267!important;
+}
+.trending-login-page .auth-mode-tabs-bottom button{color:#d5deea!important;}
+.trending-login-page .auth-mode-tabs-bottom button.active{
+  background:#2589e8!important;border-color:#58a8f5!important;color:#fff!important;
+  box-shadow:0 5px 16px rgba(37,137,232,.25)!important;
+}
+.trending-login-page .auth-notice{
+  background:rgba(37,137,232,.12)!important;border-color:rgba(112,183,255,.38)!important;
+  color:#fff!important;
+}
+.trending-login-page button:focus-visible{outline:2px solid #70b7ff!important;}
