@@ -128,7 +128,7 @@ async function refreshAccessToken(): Promise<string | null> {
         if (latestAfterFailure.expires_at > Math.floor(Date.now() / 1000)) {
           return latestAfterFailure.access_token;
         }
-        return refreshAccessToken();
+        return null; // A later request will refresh the newer saved token.
       }
 
       // A reused token can be reported during a cross-window refresh race.
@@ -145,7 +145,7 @@ async function refreshAccessToken(): Promise<string | null> {
         if (finalSession && finalSession.refresh_token !== latest.refresh_token) {
           return finalSession.expires_at > Math.floor(Date.now() / 1000)
             ? finalSession.access_token
-            : refreshAccessToken();
+            : null; // Preserve it; the next request can retry refresh.
         }
         save(null);
         return null;
