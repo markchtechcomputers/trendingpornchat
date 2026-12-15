@@ -148,13 +148,17 @@ export default function Home() {
     let rawNonce = "";
     const mountGoogleButton = async () => {
       try {
-        const configResponse = await fetch("/api/auth/google/config", { cache: "no-store" });
+        // Download Google's identity library, fetch our public client ID,
+        // and prepare the nonce together instead of serially delaying the button.
+        const [configResponse, nonce] = await Promise.all([
+          fetch("/api/auth/google/config", { cache: "no-store" }),
+          createGoogleNonce(),
+          loadGoogleIdentityScript(),
+        ]).then(([response, generatedNonce]) => [response, generatedNonce] as const);
         if (!configResponse.ok) throw new Error("Google sign-in configuration could not be loaded.");
         const config = await configResponse.json() as { clientId?: string };
         if (!config.clientId) throw new Error("Google sign-in is not configured on the chat server.");
-        const nonce = await createGoogleNonce();
         rawNonce = nonce.raw;
-        await loadGoogleIdentityScript();
         if (!active || !googleButtonRef.current || !window.google?.accounts?.id) return;
         window.google.accounts.id.initialize({
           client_id: config.clientId,
