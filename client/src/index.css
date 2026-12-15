@@ -2011,3 +2011,11 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .cm-album-3 .cm-album-cell:first-child{grid-row:span 2}
 .cm-album-more{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;border:0;background:#06100e9c;color:#fff;font-size:28px;font-weight:800;cursor:pointer}
 .cm-attach{cursor:pointer}
+
+.cm-view-once-toggle{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid var(--cm-line);border-radius:11px;background:var(--cm-card);color:#718078;font-size:20px;cursor:pointer}
+.cm-view-once-toggle.active{background:#173d34;color:#fff;border-color:#173d34}
+.cm-view-once-open{display:flex;min-width:190px;flex-direction:column;align-items:flex-start;gap:4px;padding:13px 16px;border:1px solid var(--cm-line);border-radius:12px;background:#eaf5ef;color:#173d34;text-align:left;cursor:pointer}
+.cm-view-once-open span{font-size:22px}.cm-view-once-open small,.cm-view-once-expired{font-size:11px;color:#738078}
+.cm-view-once-expired{padding:10px 12px;border:1px dashed var(--cm-line);border-radius:10px}
+.cm-view-once-content{max-width:min(90vw,600px);max-height:85vh;overflow:auto;padding:18px;border-radius:14px;background:#fff}
+.cm-view-once-content .cm-message-images{max-width:min(80vw,560px)}
