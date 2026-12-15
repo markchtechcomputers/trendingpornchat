@@ -534,6 +534,27 @@ export async function communityChannelMessages(channelId:number,userId:number){
  const ids=[...new Set(rows.map(r=>r.sender_id))];const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}):[];
  return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:new Date(r.created_at),senderName:users.find(u=>u.id===r.sender_id)?.name||"Member",senderAvatarUrl:users.find(u=>u.id===r.sender_id)?.avatar_url||null}));
 }
+
+function maskViewedContent(content:string,viewed:boolean){
+ if(!viewed||!content.startsWith("TP_CHAT_MSG_V2:"))return content;
+ try{const payload=JSON.parse(content.slice("TP_CHAT_MSG_V2:".length));if(payload.viewOnce===true)return "TP_CHAT_MSG_V2:"+JSON.stringify({caption:"",images:[],viewOnce:true,viewed:true});}catch{}
+ return content;
+}
+export async function openCommunityViewOnce(kind:"direct"|"channel",messageId:number,userId:number){
+ const table=kind==="direct"?"tp_chat_direct_messages":"tp_chat_channel_messages";
+ const rows=kind==="direct"?await request<DirectRow[]>(table,{query:`select=id,friendship_id,sender_id,content,created_at&id=eq.${messageId}&limit=1`}):await request<ChannelMessageRow[]>(table,{query:`select=id,channel_id,sender_id,content,created_at&id=eq.${messageId}&limit=1`});
+ const message=rows[0] as (DirectRow|ChannelMessageRow|undefined);if(!message)throw new Error("Message is no longer available.");
+ if(kind==="direct"){if(!await friendshipFor((message as DirectRow).friendship_id,userId))throw new Error("This private chat is no longer available.");}
+ else await assertChannelMember((message as ChannelMessageRow).channel_id,userId);
+ if(!message.content.startsWith("TP_CHAT_MSG_V2:"))throw new Error("This is not a View Once message.");
+ let payload:any;try{payload=JSON.parse(message.content.slice("TP_CHAT_MSG_V2:".length));}catch{throw new Error("This message cannot be opened.");}
+ if(payload.viewOnce!==true)throw new Error("This is not a View Once message.");
+ if(message.sender_id!==userId){
+  const inserted=await request<Array<{id:number}>>("tp_chat_message_views",{method:"POST",query:"on_conflict=message_kind,message_id,user_id",body:{message_kind:kind,message_id:messageId,user_id:userId},prefer:"resolution=ignore-duplicates,return=representation"});
+  if(!inserted.length)throw new Error("You've already opened this View Once message.");
+ }
+ return {content:message.content};
+}
 export async function toggleCommunityMessageReaction(kind:"direct"|"channel",messageId:number,userId:number,emoji:string){
  const table=kind==="direct"?"tp_chat_direct_messages":"tp_chat_channel_messages";
  const rows=kind==="direct"?await request<DirectRow[]>(table,{query:"select=id,friendship_id,sender_id,content,created_at&id=eq."+messageId+"&limit=1"}):await request<ChannelMessageRow[]>(table,{query:"select=id,channel_id,sender_id,content,created_at&id=eq."+messageId+"&limit=1"});
