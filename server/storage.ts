@@ -94,7 +94,25 @@ export async function storagePutPrivate(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string }> {
-  const { key } = await storagePut(ensureSpacePrefix(relKey, "private/"), data, contentType);
+  const config = getForgeConfig();
+  const key = appendHashSuffix(normalizeKey(relKey));
+  if (config) {
+    const uploaded = await uploadToForge(ensureSpacePrefix(key, "private/"), data, contentType);
+    return { key: uploaded.key };
+  }
+  const baseUrl = ENV.supabaseUrl.replace(/\\/+$/, "");
+  const serviceKey = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
+  if (!baseUrl || !serviceKey) throw new Error("Private chat media storage is not configured.");
+  const encodedPath = key.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${baseUrl}/storage/v1/object/chat-media-private/${encodedPath}`, {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": contentType, "x-upsert": "false" },
+    body: typeof data === "string" ? data : data as any,
+  });
+  if (!response.ok) {
+    const msg = await response.text().catch(() => response.statusText);
+    throw new Error(`Private chat media upload failed (${response.status}): ${msg}`);
+  }
   return { key };
 }
 
@@ -103,21 +121,38 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
   return { key, url: `/manus-storage/${key}` };
 }
 
-export async function storageGetSignedUrl(relKey: string, expiresSeconds?: number): Promise<string> {
+export async function storageGetSignedUrl(relKey: string, expiresSeconds = 60): Promise<string> {
   const config = getForgeConfig();
-  if (!config) throw new Error("Signed private media links require Forge storage configuration.");
   const key = normalizeKey(relKey);
-  const getUrl = new URL("v1/storage/presign/get", config.forgeUrl + "/");
-  getUrl.searchParams.set("path", key);
-  if (typeof expiresSeconds === "number" && Number.isFinite(expiresSeconds) && expiresSeconds > 0) {
-    getUrl.searchParams.set("expires", String(Math.min(3600, Math.max(60, Math.floor(expiresSeconds)))));
+  if (config) {
+    const getUrl = new URL("v1/storage/presign/get", config.forgeUrl + "/");
+    getUrl.searchParams.set("path", key);
+    getUrl.searchParams.set("expires", String(Math.min(300, Math.max(30, Math.floor(expiresSeconds)))));
+    const resp = await fetch(getUrl, { headers: { Authorization: `Bearer ${config.forgeKey}` } });
+    if (!resp.ok) {
+      const msg = await resp.text().catch(() => resp.statusText);
+      throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
+    }
+    const { url } = (await resp.json()) as { url: string };
+    if (!url) throw new Error("Storage did not return a download URL");
+    return url;
   }
-  const resp = await fetch(getUrl, { headers: { Authorization: `Bearer ${config.forgeKey}` } });
+  const baseUrl = ENV.supabaseUrl.replace(/\\/+$/, "");
+  const serviceKey = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
+  if (!baseUrl || !serviceKey) throw new Error("Private chat media storage is not configured.");
+  const objectKey = key.replace(/^private\\//, "");
+  const encodedPath = objectKey.split("/").map(encodeURIComponent).join("/");
+  const resp = await fetch(`${baseUrl}/storage/v1/object/sign/chat-media-private/${encodedPath}`, {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: Math.min(300, Math.max(30, Math.floor(expiresSeconds))) }),
+  });
   if (!resp.ok) {
     const msg = await resp.text().catch(() => resp.statusText);
-    throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
+    throw new Error(`Private media signing failed (${resp.status}): ${msg}`);
   }
-  const { url } = (await resp.json()) as { url: string };
-  if (!url) throw new Error("Storage did not return a download URL");
-  return url;
+  const data = await resp.json() as { signedURL?: string; signedUrl?: string };
+  const signed = data.signedURL || data.signedUrl;
+  if (!signed) throw new Error("Supabase did not return a signed media URL");
+  return signed.startsWith("http") ? signed : `${baseUrl}/storage/v1${signed.startsWith("/") ? "" : "/"}${signed}`;
 }
