@@ -1,6 +1,8 @@
 package top.trendingporn.chat
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -126,7 +128,7 @@ private fun TurnstileView(onToken: (String) -> Unit) {
             settings.domStorageEnabled = true
             webChromeClient = WebChromeClient()
             addJavascriptInterface(object {
-                @JavascriptInterface fun token(value: String) { post { onToken(value) } }
+                @JavascriptInterface fun token(value: String) { Handler(Looper.getMainLooper()).post { onToken(value) } }
             }, "NativeCaptcha")
             loadDataWithBaseURL("https://chat.trendingporn.top", """
                 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
