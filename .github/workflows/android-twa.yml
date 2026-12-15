@@ -32,9 +32,11 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          test -n "$KEYSTORE_BASE64"
           echo "$KEYSTORE_BASE64" | base64 --decode > android-keystore.jks
+          test -s android-keystore.jks
       - name: Generate Android project
-        run: bubblewrap update --skipVersionUpgrade
+        run: printf 'n\n' | bubblewrap update --skipVersionUpgrade
       - name: Build signed APK and AAB
         if: env.HAS_RELEASE_KEY == 'true'
         env:
