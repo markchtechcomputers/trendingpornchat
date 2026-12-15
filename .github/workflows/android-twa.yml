@@ -2,6 +2,13 @@ name: Android TWA build
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - "twa-manifest.json"
+      - "client/public/notification-icon.svg"
+      - ".github/workflows/android-twa.yml"
+      - "client/public/.well-known/assetlinks.json"
     tags:
       - "android-v*"
 permissions:
@@ -44,10 +51,12 @@ jobs:
           cat "$HOME/.bubblewrap/config.json"
       - name: Install Bubblewrap
         run: npm install --global @bubblewrap/cli
-      - name: Check TWA configuration
+      - name: Check TWA notification delegation and branding
         run: |
           test -f twa-manifest.json
-          node -e "const m=require('./twa-manifest.json'); if(m.packageId!=='top.trendingporn.chat'||m.host!=='chat.trendingporn.top') process.exit(1)"
+          test -f client/public/notification-icon.svg
+          node -e "const m=require('./twa-manifest.json'); if(m.packageId!=='top.trendingporn.chat'||m.host!=='chat.trendingporn.top'||m.enableNotifications!==true||!m.monochromeIconUrl||!m.monochromeIconUrl.endsWith('/notification-icon.svg')) process.exit(1)"
+          node -e "const fs=require('fs'); const s=fs.readFileSync('client/public/notification-icon.svg','utf8'); if(!s.includes('fill=\"#fff\"')||!s.includes('<svg')) process.exit(1)"
       - name: Restore release signing key
         if: env.HAS_RELEASE_KEY == 'true'
         env:
