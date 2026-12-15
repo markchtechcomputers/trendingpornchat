@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: ANDROID_KEYSTORE_BASE64
     defaults:
       run:
         working-directory: android-native
