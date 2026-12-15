@@ -22,29 +22,25 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v4
-      - name: Prepare a single consistent Android SDK path
+      - name: Configure Bubblewrap with the runner Android SDK
         run: |
-          sdkmanager "platform-tools"
-          SDK="$RUNNER_TEMP/bubblewrap-android-sdk"
-          mkdir -p "$SDK/bin"
-          for entry in build-tools platforms platform-tools licenses cmdline-tools; do
-            if [ -d "$ANDROID_HOME/$entry" ]; then
-              ln -s "$ANDROID_HOME/$entry" "$SDK/$entry"
-            fi
-          done
-          CMDLINE_TOOLS="$(find "$SDK/cmdline-tools" -mindepth 2 -maxdepth 2 -type d | sort -V | tail -n 1)"
-          test -n "$CMDLINE_TOOLS"
-          ln -s "$CMDLINE_TOOLS/bin/sdkmanager" "$SDK/bin/sdkmanager"
-          if [ -f "$CMDLINE_TOOLS/bin/avdmanager" ]; then
-            ln -s "$CMDLINE_TOOLS/bin/avdmanager" "$SDK/bin/avdmanager"
+          SDK="$ANDROID_HOME"
+          sdkmanager --sdk_root="$SDK" "platform-tools"
+          CMDLINE_TOOLS="$(find "$SDK/cmdline-tools" -mindepth 2 -maxdepth 2 -type d -name bin -print -quit)"
+          if [ -z "$CMDLINE_TOOLS" ]; then
+            CMDLINE_TOOLS="$(find "$SDK/cmdline-tools" -mindepth 1 -maxdepth 1 -type d -print -quit)/bin"
+          fi
+          test -x "$CMDLINE_TOOLS/sdkmanager"
+          mkdir -p "$SDK/bin" "$HOME/.bubblewrap"
+          if [ ! -e "$SDK/bin/sdkmanager" ]; then
+            ln -s "$CMDLINE_TOOLS/sdkmanager" "$SDK/bin/sdkmanager"
           fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          mkdir -p "$HOME/.bubblewrap"
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$SDK" > "$HOME/.bubblewrap/config.json"
-          test -x "$SDK/bin/sdkmanager"
           test -d "$SDK/platform-tools"
           test -d "$SDK/platforms"
+          test -x "$SDK/bin/sdkmanager"
           cat "$HOME/.bubblewrap/config.json"
       - name: Install Bubblewrap
         run: npm install --global @bubblewrap/cli
