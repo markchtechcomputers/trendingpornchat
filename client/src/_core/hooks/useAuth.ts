@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { currentSession, signInWithGoogle, signInWithPassword, signOut, signUp, requestPasswordReset, updatePassword } from "@/lib/supabaseAuth";
+import { currentSession, signInWithPassword, signOut, signUp, requestPasswordReset, updatePassword } from "@/lib/supabaseAuth";
 import { useCallback, useEffect, useState } from "react";
 
 const CACHED_MEMBER_KEY = "tp-chat-last-known-member";
@@ -79,7 +79,6 @@ export function useAuth(_options?: UseAuthOptions) {
     isAuthenticated: Boolean(meQuery.data ?? matchingCachedMember),
     refresh: () => meQuery.refetch(),
     logout,
-    signInWithGoogle,
     requestPasswordReset,
     updatePassword,
     signInWithPassword: async (email: string, password: string, captchaToken: string) => {
