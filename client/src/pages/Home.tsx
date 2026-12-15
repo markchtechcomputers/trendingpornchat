@@ -383,10 +383,6 @@ export default function Home() {
       <div className="logo-wrap"><div className="logo-box" aria-label="Trending Now app logo">
         <img className="signin-brand-logo" src="/channel-avatar.png" alt="Trending Now" />
       </div></div>
-      {(authMode === "login" || authMode === "signup") && <div className="auth-mode-tabs" role="tablist" aria-label="Account access">
-        <button type="button" role="tab" aria-selected={authMode === "login"} className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign in</button>
-        <button type="button" role="tab" aria-selected={authMode === "signup"} className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign up</button>
-      </div>}
       <h1 id="signin-title" className="heading">{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Reset password" : authMode === "recovery" ? "Choose a new password" : "Welcome back"}</h1>
       <p className="signin-description subtitle">{authMode === "signup" ? "Join the Trending Now community." : authMode === "forgot" ? "Enter your email and we’ll send a secure reset link." : authMode === "recovery" ? "Choose a strong password for your account." : "Sign in to continue to Trending Now."}</p>
       {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
@@ -398,8 +394,6 @@ export default function Home() {
             <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>
             <button className="auth-submit btn-primary" type="submit" disabled={authBusy} aria-live="polite">{authBusy && <span className="auth-loading-spinner" aria-hidden="true"/>}<span>{authBusy ? "Please wait, processing your account…" : "Sign in"}</span></button>
           </form>
-        <div className="login-or divider"><span>OR</span></div>
-        <div className="google-signin-container" ref={googleButtonRef} aria-label="Continue with Google" />
       </> : <>
         <form className="email-auth-form email-form open" onSubmit={submitEmailAuth}>
           {authMode !== "recovery" && <label className="auth-field field"><span>Email address</span><span className="auth-input-wrap"><Mail size={20}/><i className="input-divider" aria-hidden="true"/><input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></span></label>}
@@ -408,8 +402,15 @@ export default function Home() {
           {authMode !== "recovery" && <div className="auth-captcha"><span>Security check</span><div ref={turnstileRef}/></div>}
           <button className="auth-submit btn-primary" type="submit" disabled={authBusy} aria-live="polite">{authBusy && <span className="auth-loading-spinner" aria-hidden="true"/>}<span>{authBusy ? "Please wait, processing your account…" : authMode === "signup" ? "Create account" : authMode === "forgot" ? "Send reset link" : "Update password"}</span></button>
         </form>
-        {authMode === "signup" && <><div className="login-or divider"><span>OR</span></div><div className="google-signin-container" ref={googleButtonRef} aria-label="Continue with Google" /></>}
         {(authMode === "forgot" || authMode === "recovery") && <div className="login-create-account footer-text"><button type="button" onClick={() => {setAuthMode("login");setShowEmailLogin(true);setAuthNotice("");setAuthPassword("");setAuthPasswordConfirm("");}}>Back to sign in</button></div>}
+      </>}
+      {(authMode === "login" || authMode === "signup") && <>
+        <div className="login-or divider auth-google-divider"><span>OR</span></div>
+        <div className="google-signin-container auth-google-button" ref={googleButtonRef} aria-label="Continue with Google" />
+        <div className="auth-mode-tabs auth-mode-tabs-bottom" role="tablist" aria-label="Account access">
+          <button type="button" role="tab" aria-selected={authMode === "login"} className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign in</button>
+          <button type="button" role="tab" aria-selected={authMode === "signup"} className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setShowEmailLogin(true); setAuthNotice(""); setAuthPassword(""); setAuthPasswordConfirm(""); }}>Sign up</button>
+        </div>
       </>}
     </section>
   </main>;
