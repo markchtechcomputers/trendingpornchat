@@ -258,12 +258,23 @@ private fun ChannelsScreen(api:TrendingApi,modifier:Modifier,refreshKey:Int,onOp
     var data by remember { mutableStateOf(JSONObject()) };var error by remember { mutableStateOf("") }
     LaunchedEffect(refreshKey){try{data=api.query("community.channels")}catch(e:Exception){error=e.message ?: "Could not load groups."}}
     val rows=data.optJSONArray("items") ?: data.optJSONArray("channels") ?: JSONArray()
+    val scope=rememberCoroutineScope()
+    var joining by remember { mutableIntStateOf(0) }
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("Community groups",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Ink)
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-        if(rows.length()==0) Text("No joined groups or channels to show yet.",color=Color.Gray)
+        if(rows.length()==0) Text("No groups or channels are available yet.",color=Color.Gray)
         LazyColumn { items((0 until rows.length()).map{rows.optJSONObject(it) ?: JSONObject()}) { item ->
-            DataCard(item.optString("name","Community group"),item.optString("description","Open group"),Modifier.fillMaxWidth().clickable{onOpen(item)})
+            val id=item.optInt("id")
+            val joined=item.optBoolean("joined")
+            DataCard(item.optString("name","Community group"),item.optString("description","Open group") + if(joined) "\\nTap to open" else "\\nTap to join",Modifier.fillMaxWidth().clickable(enabled=joining==0) {
+                if(joined) onOpen(item) else scope.launch {
+                    joining=id
+                    try { api.mutate("community.joinChannel",JSONObject().put("channelId",id)); onOpen(item) }
+                    catch(e:Exception) { error=e.message ?: "Could not join this group." }
+                    finally { joining=0 }
+                }
+            })
         } }
     }
 }
