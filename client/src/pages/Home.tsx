@@ -164,7 +164,16 @@ export default function Home() {
             setGoogleBusy(true);
             try {
               await signInWithGoogleCredential(response.credential || "", rawNonce);
-              window.location.replace("/");
+              // Keep the current React app mounted on mobile. A full-page
+              // reload immediately after Google's popup can leave some phone
+              // browsers showing a blank page while the session is restored.
+              const member = await auth.refresh();
+              if (!member.data) {
+                throw new Error("Google signed you in, but your Trending Now profile could not be loaded. Please refresh and try again.");
+              }
+              setGoogleBusy(false);
+              toast.success("Welcome to Trending Now!");
+              setAuthNotice("");
             } catch (error) {
               setGoogleBusy(false);
               toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
