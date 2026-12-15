@@ -190,10 +190,10 @@ export default function Home() {
 
 
   useEffect(() => {
-    // The email login form is rendered only after the user chooses email sign-in.
-    // Watch that state so Turnstile mounts as soon as its container exists.
-    const emailLoginVisible = authMode !== "login" || showEmailLogin;
-    if (signedIn || authMode === "recovery" || !emailLoginVisible || !turnstileRef.current) return;
+    // Start loading Turnstile as soon as the authentication screen appears.
+    // The site key request and Cloudflare script load in parallel, so the
+    // security check is ready by the time the user submits the form.
+    if (signedIn || authMode === "recovery" || !turnstileRef.current) return;
     let active = true;
     const container = turnstileRef.current;
     setAuthCaptchaToken("");
