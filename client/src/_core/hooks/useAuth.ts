@@ -16,6 +16,8 @@ export function useAuth(_options?: UseAuthOptions) {
     catch { return null; }
   });
   const logoutMutation = trpc.auth.logout.useMutation();
+  const savedSession = currentSession();
+  const matchingCachedMember = savedSession && cachedMember?.openId === `supabase_${savedSession.user.id}` ? cachedMember : null;
 
   // Keep the last confirmed member profile alongside the saved Supabase
   // session. If the auth API briefly fails on app startup, reopen the
@@ -71,10 +73,10 @@ export function useAuth(_options?: UseAuthOptions) {
     await utils.auth.me.invalidate();
   }, [utils]);
   return {
-    user: meQuery.data ?? (currentSession() ? cachedMember : null),
-    loading: (meQuery.isLoading && !cachedMember) || logoutMutation.isPending,
+    user: meQuery.data ?? matchingCachedMember,
+    loading: (meQuery.isLoading && !matchingCachedMember) || logoutMutation.isPending,
     error: meQuery.error ?? null,
-    isAuthenticated: Boolean(meQuery.data ?? (currentSession() ? cachedMember : null)),
+    isAuthenticated: Boolean(meQuery.data ?? matchingCachedMember),
     refresh: () => meQuery.refetch(),
     logout,
     signInWithGoogle,
