@@ -4,7 +4,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { savePushSubscription, deletePushSubscription, getCommunityDirectMessageRecipient, getCommunityChannelMemberIds, createChannelPost, createChannelPostComment, deleteChannelPostComment, getChannelPostComments, createGroupChatMessage, createPostReport, deleteMemberAccount, editChannelPost, ensureChannelSettings, getChannelFeed, getChannelMemberCount, getGroupChatMessages, getPostReports, hideChannelPost, hideGroupChatMessage, listChannelMembers, resolvePostReport, setChannelMemberRole, setGroupChatOpen, togglePostReaction, updateChannelAvatar, updateChannelSettings, updateMemberProfile } from "./db";
-import { storagePutPublic } from "./storage";
+import { storagePutPublic, storagePutPrivate } from "./storage";
 import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
@@ -113,7 +113,7 @@ export const appRouter = router({
         if (!result.success) throw new TRPCError({ code: "NOT_FOUND", message: "This post is no longer available." });
         return result;
       }),
-    uploadMedia: protectedProcedure.input(z.object({ dataUrl: z.string().max(26_000_000), label: z.string().trim().min(1).max(100) }))
+    uploadMedia: protectedProcedure.input(z.object({ dataUrl: z.string().max(26_000_000), label: z.string().trim().min(1).max(100), viewOnce: z.boolean().default(false) }))
       .mutation(async ({ input }) => {
         const match = /^data:(image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
         if (!match) throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported media format." });
@@ -122,8 +122,9 @@ export const appRouter = router({
         if (!data.length || data.length > 18 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Each media file must be 18 MB or smaller." });
         const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
         const extension = extensions[mime];
-        const uploaded = await storagePutPublic(`channel/media-${Date.now()}-${crypto.randomUUID()}.${extension}`, data, mime);
-        return { url: uploaded.url, label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
+        const objectName = `community/media-${Date.now()}-${crypto.randomUUID()}.${extension}`;
+        const uploaded = input.viewOnce ? await storagePutPrivate(objectName, data, mime) : await storagePutPublic(objectName, data, mime);
+        return { ...(input.viewOnce ? { storageKey: uploaded.key } : { url: uploaded.url }), label: input.label, type: mime.startsWith("video/") ? "video" as const : "image" as const, fileName: `${input.label.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "channel-media"}.${extension}` };
       }),
     publish: adminProcedure.input(z.object({ content: z.string().trim().min(1).max(30_000) }))
       .mutation(async ({ ctx, input }) => {
