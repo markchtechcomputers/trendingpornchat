@@ -36,7 +36,56 @@ async function startServer() {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
   registerOAuthRoutes(app);
-  // First-party URL for public community media. The bucket remains the source of truth.\n  app.get("/chat-media/*", async (req, res) => {\n    const raw = String((req.params as Record<string, string>)[0] || "");\n    let key = raw;\n    try { key = decodeURIComponent(raw); } catch { return res.status(400).end("Invalid media path"); }\n    if (!key || key.includes("..") || key.includes("\\\\") || key.includes("\\0")) return res.status(404).end();\n    const encoded = key.split("/").map(encodeURIComponent).join("/");\n    const base = ENV.supabaseUrl.replace(/\\\\/$/, "");\n    const secret = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;\n    if (!base || !secret) return res.status(503).end("Media storage unavailable");\n    try {\n      const upstream = await fetch(`${base}/storage/v1/object/public/chat-media/${encoded}`, { headers: { apikey: secret } });\n      if (!upstream.ok || !upstream.body) return res.status(upstream.status === 404 ? 404 : 502).end();\n      res.status(upstream.status);\n      for (const header of ["content-type", "content-length", "last-modified", "etag", "accept-ranges"]) { const value = upstream.headers.get(header); if (value) res.setHeader(header, value); }\n      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");\n      const bytes = Buffer.from(await upstream.arrayBuffer()); res.end(bytes);\n    } catch { res.status(502).end("Media delivery failed"); }\n  });\n  // tRPC API
+  // First-party URL for public community media. The bucket remains the source of truth.\n  app.get("/chat-media/*", async (req, res) => {
+    const raw = String((req.params as Record<string, string>)[0] || "");
+    let key = raw;
+    try { key = decodeURIComponent(raw); } catch { return res.status(400).end("Invalid media path"); }
+    if (!key || key.includes("..") || key.includes("\\\\") || key.includes("\\0")) return res.status(404).end();
+    const encoded = key.split("/").map(encodeURIComponent).join("/");
+    try {
+      let upstream: Response;
+      if (ENV.forgeApiUrl && ENV.forgeApiKey) {
+        const presign = new URL("v1/storage/presign/get", ENV.forgeApiUrl.replace(/\\/+$/, "") + "/");
+        presign.searchParams.set("path", key.startsWith("public/") ? key : "public/" + key);
+        const signed = await fetch(presign, { headers: { Authorization: `Bearer ${ENV.forgeApiKey}` } });
+        if (!signed.ok) return res.status(404).end();
+        const data = await signed.json() as { url?: string };
+        if (!data.url) return res.status(502).end();
+        upstream = await fetch(data.url, { headers: req.headers.range ? { Range: req.headers.range } : {} });
+      } else {
+        const base = ENV.supabaseUrl.replace(/\\/+$/, "");
+        const secret = ENV.supabaseSecretKey || ENV.supabaseServiceRoleKey;
+        if (!base || !secret) return res.status(503).end("Media storage unavailable");
+        upstream = await fetch(`${base}/storage/v1/object/public/chat-media/${encoded}`, {
+          headers: { apikey: secret, ...(req.headers.range ? { Range: req.headers.range } : {}) },
+        });
+      }
+      if (!upstream.ok || !upstream.body) return res.status(upstream.status === 404 ? 404 : upstream.status === 416 ? 416 : 502).end();
+      res.status(upstream.status);
+      for (const header of ["content-type", "content-length", "content-range", "last-modified", "etag", "accept-ranges"]) {
+        const value = upstream.headers.get(header);
+        if (value) res.setHeader(header, value);
+      }
+      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+      const reader = upstream.body.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!res.write(Buffer.from(value))) await new Promise<void>(resolve => res.once("drain", resolve));
+        }
+        res.end();
+      } catch (error) {
+        reader.cancel().catch(() => {});
+        if (!res.headersSent) res.status(502);
+        res.end();
+      }
+    } catch {
+      if (!res.headersSent) res.status(502);
+      res.end("Media delivery failed");
+    }
+  });
+  // tRPC API
   app.use(
     "/api/trpc",
     createExpressMiddleware({
