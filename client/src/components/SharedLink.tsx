@@ -35,7 +35,9 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
     return () => { active = false; controller.abort(); };
   }, [url]);
 
-  const previewImage = preview?.image ? `https://images.weserv.nl/?url=${encodeURIComponent(preview.image)}&w=1000&h=560&fit=cover&output=webp` : "";\n\n  const renderText = () => {
+  const previewImage = preview?.image ? `https://images.weserv.nl/?url=${encodeURIComponent(preview.image)}&w=1000&h=560&fit=cover&output=webp` : "";
+
+  const renderText = () => {
     if (!url || !match) return text;
     const index = match.index ?? 0;
     const raw = match[0];
