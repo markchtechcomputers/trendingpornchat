@@ -35,7 +35,7 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
     return () => { active = false; controller.abort(); };
   }, [url]);
 
-  const renderText = () => {
+  const previewImage = preview?.image ? `https://images.weserv.nl/?url=${encodeURIComponent(preview.image)}&w=1000&h=560&fit=cover&output=webp` : "";\n\n  const renderText = () => {
     if (!url || !match) return text;
     const index = match.index ?? 0;
     const raw = match[0];
@@ -47,7 +47,7 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
   return <div className={`shared-link-message ${className}`}>
     <p>{renderText()}</p>
     {preview && <a className="shared-link-preview" href={url} target="_blank" rel="noopener noreferrer">
-      {preview.image && <img src={preview.image} alt="" loading="lazy" />}
+      {preview.image && <img src={previewImage} alt={preview.title ? `${preview.title} preview` : "Link preview"} loading="lazy" referrerPolicy="no-referrer" onError={event => { const image = event.currentTarget; if (image.dataset.directFallback !== "true") { image.dataset.directFallback = "true"; image.src = preview.image; } else { image.remove(); } }} /> }
       <span className="shared-link-preview-copy">
         <strong>{preview.title || preview.publisher || new URL(url).hostname}</strong>
         {preview.description && <small>{preview.description}</small>}
