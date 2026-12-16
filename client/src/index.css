@@ -1983,22 +1983,23 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .post-comment-send { min-height: 38px; border-radius: 999px !important; padding: 0 13px !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (max-width: 520px) { .post-comment-form { gap: 6px; } .post-comment-send { padding: 0 10px !important; } }
 
-/* Meta-style blue verification mark for the official Trending Now channel. */
+/* Meta-inspired verified seal for the official Trending Now channel.
+   This is an in-app badge, not a Meta-issued verification credential. */
 .meta-verified-badge {
   display: inline-flex;
-  width: 19px;
-  height: 19px;
-  flex: 0 0 19px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
   align-items: center;
   justify-content: center;
-  margin-left: 2px;
-  border-radius: 50%;
+  margin-left: 3px;
   color: #fff;
   background: #0866ff;
+  clip-path: polygon(50% 0%,61% 5%,74% 2%,82% 13%,95% 18%,94% 32%,100% 43%,94% 56%,97% 69%,85% 78%,80% 91%,66% 92%,50% 100%,38% 93%,24% 97%,17% 85%,4% 80%,7% 66%,0% 54%,6% 41%,3% 28%,15% 19%,21% 6%,36% 8%);
   vertical-align: middle;
-  box-shadow: 0 0 0 1px rgba(8, 102, 255, .08);
+  filter: drop-shadow(0 1px 1px rgba(8, 102, 255, .22));
 }
-.meta-verified-badge svg { display: block; width: 14px; height: 14px; stroke: #fff; }
+.meta-verified-badge svg { display: block; width: 13px; height: 13px; stroke: #fff; }
 
 /* Compact media albums */
 .cm-album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(100px,22vw,165px);gap:4px;max-width:min(420px,78vw);overflow:hidden;border-radius:12px}
