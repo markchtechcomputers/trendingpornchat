@@ -76,7 +76,7 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
     <p>{renderText()}</p>
     <div className="shared-link-preview-list">
       {previews.map(preview => <a className="shared-link-preview" href={preview.url} target="_blank" rel="noopener noreferrer" key={preview.url}>
-        {preview.kind === "video" && preview.video
+        {Boolean(preview.video)
           ? <video src={preview.video} controls playsInline preload="metadata" onClick={event => event.stopPropagation()} />
           : preview.image
             ? <img src={preview.image} alt={preview.title ? `${preview.title} preview` : "Link preview"} loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} />
