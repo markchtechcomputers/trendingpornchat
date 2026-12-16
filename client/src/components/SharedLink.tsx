@@ -49,7 +49,7 @@ export default function SharedLink({ text, className = "" }: { text: string; cla
   return <div className={`shared-link-message ${className}`}>
     <p>{renderText()}</p>
     {preview && <a className="shared-link-preview" href={url} target="_blank" rel="noopener noreferrer">
-      {preview.image && <img src={previewImage} alt={preview.title ? `${preview.title} preview` : "Link preview"} loading="lazy" referrerPolicy="no-referrer" onError={event => { const image = event.currentTarget; if (image.dataset.directFallback !== "true") { image.dataset.directFallback = "true"; image.src = preview.image; } else { image.remove(); } }} /> }
+      {preview.image && <img src={previewImage} alt={preview.title ? `${preview.title} preview` : "Link preview"} loading="lazy" referrerPolicy="no-referrer" data-original-src={preview.image} onError={event => { const image = event.currentTarget; if (image.dataset.directFallback !== "true") { image.dataset.directFallback = "true"; image.src = image.dataset.originalSrc || ""; } else { image.remove(); } }} /> }
       <span className="shared-link-preview-copy">
         <strong>{preview.title || preview.publisher || new URL(url).hostname}</strong>
         {preview.description && <small>{preview.description}</small>}
