@@ -64,27 +64,41 @@ function parseBroadcastContent(content: string): { text: string; media: Broadcas
   } catch { return { text: content, media: [] }; }
 }
 async function readFileAsDataUrl(file: File): Promise<string> {
-  // Read the selected file once, then encode in small 48 KB blocks.
-  // Building one giant binary string can exhaust browser/PWA memory even
-  // when the original MP4 is only a few megabytes.
+  // Prefer the modern File API, with a FileReader fallback for browsers or
+  // installed PWAs that expose File objects without a working arrayBuffer().
+  let buffer: ArrayBuffer;
   try {
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    if (!bytes.length) throw new Error("The selected file is empty.");
-    const chunkSize = 48 * 1024; // divisible by 3, so Base64 blocks join safely
-    const base64: string[] = [];
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      const block = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
-      let binary = "";
-      for (let index = 0; index < block.length; index += 1) binary += String.fromCharCode(block[index]);
-      base64.push(btoa(binary));
+    if (typeof file.arrayBuffer === "function") {
+      buffer = await file.arrayBuffer();
+    } else {
+      buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => reader.result instanceof ArrayBuffer
+          ? resolve(reader.result)
+          : reject(new Error("The browser returned an invalid file result."));
+        reader.onerror = () => reject(reader.error || new Error("The browser could not access the selected file."));
+        reader.onabort = () => reject(new Error("Reading the selected file was interrupted."));
+        reader.readAsArrayBuffer(file);
+      });
     }
-    const mime = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "application/octet-stream");
-    return `data:${mime};base64,${base64.join("")}`;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error || "Unknown browser file error");
     throw new Error(`Browser could not read ${file.name}: ${reason}`);
   }
+  const bytes = new Uint8Array(buffer);
+  if (!bytes.length) throw new Error(`The selected file ${file.name} is empty or unavailable.`);
+  // Build Base64 in multiples of three bytes so independently encoded blocks
+  // can be joined without corrupting the final data URL.
+  const chunkSize = 48 * 1024;
+  const base64: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const block = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+    let binary = "";
+    for (let index = 0; index < block.length; index += 1) binary += String.fromCharCode(block[index]);
+    base64.push(btoa(binary));
+  }
+  const mime = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "application/octet-stream");
+  return `data:${mime};base64,${base64.join("")}`;
 }
 
 function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; className?: string }) {
