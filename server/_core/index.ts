@@ -21,29 +21,102 @@ async function startServer() {
     let target: URL;
     try {
       target = new URL(raw);
-      if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) throw new Error("Invalid URL");
+      const host = target.hostname.toLowerCase();
+      if (!["http:", "https:"].includes(target.protocol) || target.username || target.password ||
+          host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" ||
+          host === "::1" || host === "0.0.0.0" || host.startsWith("10.") ||
+          host.startsWith("192.168.") || host.startsWith("169.254.") ||
+          /^172\.(1[6-9]|2\d|3[01])\./.test(host)) throw new Error("Invalid public URL");
     } catch {
       return res.status(400).json({ error: "A valid public HTTP or HTTPS link is required." });
     }
+
+    const host = target.hostname.replace(/^www\./i, "");
+    const pathname = target.pathname.toLowerCase();
+    const extension = pathname.match(/\.([a-z0-9]+)$/)?.[1] || "";
+    const imageExtensions = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "bmp"]);
+    const videoExtensions = new Set(["mp4", "webm", "mov", "m4v", "ogv"]);
+    const publisher = host;
+    const base = { url: target.toString(), publisher };
+
+    if (imageExtensions.has(extension)) {
+      return res.set("Cache-Control", "public, max-age=3600").json({
+        ...base, title: decodeURIComponent(pathname.split("/").pop() || "Shared image"),
+        description: "Image shared on Trending Now.", image: target.toString(), video: "", kind: "image",
+      });
+    }
+    if (videoExtensions.has(extension)) {
+      return res.set("Cache-Control", "public, max-age=3600").json({
+        ...base, title: decodeURIComponent(pathname.split("/").pop() || "Shared video"),
+        description: "Video shared on Trending Now.", image: "", video: target.toString(), kind: "video",
+      });
+    }
+
+    const youtubeId = host === "youtu.be"
+      ? target.pathname.split("/").filter(Boolean)[0]
+      : host.endsWith("youtube.com")
+        ? target.searchParams.get("v") || target.pathname.match(/\/(?:shorts|embed)\/([^/?]+)/)?.[1]
+        : "";
+    if (youtubeId && /^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) {
+      return res.set("Cache-Control", "public, max-age=1800").json({
+        ...base, title: "YouTube video", description: "Watch this video on YouTube.",
+        image: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`, video: "", kind: "link",
+      });
+    }
+
+    let metadata: { title?: string; description?: string; image?: string; video?: string; publisher?: string } = {};
     try {
       const endpoint = new URL("https://api.microlink.io/");
       endpoint.searchParams.set("url", target.toString());
       endpoint.searchParams.set("palette", "false");
-      const response = await fetch(endpoint, { signal: AbortSignal.timeout(9000), headers: { Accept: "application/json" } });
-      if (!response.ok) return res.status(502).json({ error: "Preview provider unavailable." });
-      const result = await response.json() as { status?: string; data?: { title?: unknown; description?: unknown; image?: { url?: unknown }; publisher?: unknown } };
-      if (result.status !== "success" || !result.data) return res.status(404).json({ error: "No preview available for this link." });
-      const data = result.data;
-      res.set("Cache-Control", "public, max-age=900, stale-while-revalidate=3600").json({
-        title: typeof data.title === "string" ? data.title.slice(0, 300) : "",
-        description: typeof data.description === "string" ? data.description.slice(0, 600) : "",
-        image: typeof data.image?.url === "string" ? data.image.url : "",
-        publisher: typeof data.publisher === "string" ? data.publisher.slice(0, 120) : target.hostname,
-        url: target.toString(),
-      });
-    } catch {
-      res.status(502).json({ error: "Could not load this link preview." });
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
+      if (response.ok) {
+        const result = await response.json() as { status?: string; data?: { title?: unknown; description?: unknown; image?: { url?: unknown }; video?: { url?: unknown }; publisher?: unknown; logo?: { url?: unknown } } };
+        if (result.status === "success" && result.data) {
+          const data = result.data;
+          metadata = {
+            title: typeof data.title === "string" ? data.title : "",
+            description: typeof data.description === "string" ? data.description : "",
+            image: typeof data.image?.url === "string" ? data.image.url : typeof data.logo?.url === "string" ? data.logo.url : "",
+            video: typeof data.video?.url === "string" && /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(data.video.url) ? data.video.url : "",
+            publisher: typeof data.publisher === "string" ? data.publisher : host,
+          };
+        }
+      }
+    } catch { /* Try the independent metadata fallback below. */ }
+
+    if (!metadata.title && !metadata.image) {
+      try {
+        const endpoint = new URL("https://api.linkmetadata.com/v1/metadata");
+        endpoint.searchParams.set("url", target.toString());
+        endpoint.searchParams.set("prefer", "og");
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(6500), headers: { Accept: "application/json" } });
+        if (response.ok) {
+          const data = await response.json() as { title?: unknown; description?: unknown; image?: unknown; site_name?: unknown; video?: unknown };
+          metadata = {
+            title: typeof data.title === "string" ? data.title : "",
+            description: typeof data.description === "string" ? data.description : "",
+            image: typeof data.image === "string" ? data.image : "",
+            video: typeof data.video === "string" && /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(data.video) ? data.video : "",
+            publisher: typeof data.site_name === "string" ? data.site_name : host,
+          };
+        }
+      } catch { /* A useful domain card is still returned below. */ }
     }
+
+    if (host === "trendingporn.top" || host === "www.trendingporn.top") {
+      metadata.title ||= target.searchParams.get("view") === "premium-videos" ? "Premium videos" : "Trending Porn";
+      metadata.description ||= target.searchParams.get("view") === "premium-videos"
+        ? "Open this premium video on Trending Porn."
+        : "Explore Trending Porn.";
+      metadata.publisher = "Trending Porn";
+    }
+    const title = (metadata.title || publisher).slice(0, 300);
+    const description = (metadata.description || "").slice(0, 600);
+    return res.set("Cache-Control", "public, max-age=900, stale-while-revalidate=3600").json({
+      ...base, title, description, image: metadata.image || "", video: metadata.video || "",
+      publisher: metadata.publisher || publisher, kind: "link",
+    });
   });
   app.get("/api/auth/google/config", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ clientId: process.env.GOOGLE_CLIENT_ID ?? "" });
