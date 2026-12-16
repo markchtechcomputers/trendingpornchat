@@ -9,6 +9,7 @@ type InstallPromptEvent = Event & {
 const SESSION_KEY = "tp-chat-supabase-session";
 const REGISTRATION_PENDING_KEY = "tp-chat-pwa-registration-pending";
 const DISMISSED_PREFIX = "tp-chat-pwa-install-dismissed:";
+const REMIND_AFTER_MS = 24 * 60 * 60 * 1000;
 
 function getSessionUserId(): string | null {
   try {
@@ -41,15 +42,15 @@ export default function PWAInstallPrompt() {
       if (!userId) return;
 
       const dismissedKey = DISMISSED_PREFIX + userId;
+      const dismissedAt = Number(localStorage.getItem(dismissedKey) || 0);
       const justRegistered = localStorage.getItem(REGISTRATION_PENDING_KEY) === "true";
 
-      // Show to an authenticated member who has not installed or dismissed
-      // the PWA yet. A fresh registration gets one fresh invitation even if
-      // an older dismissal marker exists from a previous account state.
+      // Invite a newly registered member immediately. If they dismiss it,
+      // remind them again after 24 hours on a later visit until the PWA is installed.
       if (justRegistered) {
         localStorage.removeItem(dismissedKey);
         localStorage.removeItem(REGISTRATION_PENDING_KEY);
-      } else if (localStorage.getItem(dismissedKey) === "true") {
+      } else if (dismissedAt && Date.now() - dismissedAt < REMIND_AFTER_MS) {
         return;
       }
 
@@ -61,7 +62,6 @@ export default function PWAInstallPrompt() {
       event.preventDefault();
       setInstallEvent(event as InstallPromptEvent);
       setShowIOSHelp(false);
-      // Do not display on ordinary visits or sign-ins. Registration is the trigger.
       maybeShowInstallPrompt();
     };
 
@@ -70,6 +70,8 @@ export default function PWAInstallPrompt() {
       setVisible(false);
       setInstallEvent(null);
       setShowIOSHelp(false);
+      const userId = getSessionUserId();
+      if (userId) localStorage.removeItem(DISMISSED_PREFIX + userId);
     };
 
     maybeShowInstallPrompt();
@@ -89,7 +91,7 @@ export default function PWAInstallPrompt() {
 
   const dismiss = () => {
     const userId = getSessionUserId();
-    if (userId) localStorage.setItem(DISMISSED_PREFIX + userId, "true");
+    if (userId) localStorage.setItem(DISMISSED_PREFIX + userId, String(Date.now()));
     setVisible(false);
   };
 
@@ -104,7 +106,6 @@ export default function PWAInstallPrompt() {
       if (choice.outcome === "accepted") {
         setVisible(false);
       } else {
-        // Keep the install card available so the user can retry.
         setShowIOSHelp(true);
       }
     } catch (error) {
@@ -117,14 +118,14 @@ export default function PWAInstallPrompt() {
 
   return (
     <aside role="dialog" aria-modal="false" aria-live="polite" style={{ position: "fixed", zIndex: 1000, right: 16, bottom: "max(16px, env(safe-area-inset-bottom))", width: "min(360px, calc(100vw - 32px))", padding: 16, borderRadius: 16, background: "#142725", color: "#f4fbf8", boxShadow: "0 16px 48px #07131166", border: "1px solid #ffffff1c" }} aria-label="Install Trending Now">
-      <button onClick={dismiss} aria-label="Dismiss install prompt" style={{ position: "absolute", right: 9, top: 9, color: "#b5c8c1", background: "transparent", padding: 5 }}><X size={16} /></button>
+      <button onClick={dismiss} aria-label="Remind me later" title="Remind me later" style={{ position: "absolute", right: 9, top: 9, color: "#b5c8c1", background: "transparent", padding: 5 }}><X size={16} /></button>
       <div style={{ display: "flex", alignItems: "center", gap: 11, paddingRight: 18 }}>
         <img src="/channel-avatar.png" alt="" style={{ width: 46, height: 46, borderRadius: 13, objectFit: "cover" }} />
-        <div><strong style={{ display: "block", fontSize: 15 }}>Welcome to Trending Now!</strong><span style={{ color: "#b5c8c1", fontSize: 12 }}>Install the app for quick access from your home screen.</span></div>
+        <div><strong style={{ display: "block", fontSize: 15 }}>Get the Trending Now app</strong><span style={{ color: "#b5c8c1", fontSize: 12 }}>Install it on your phone for quicker access and timely updates.</span></div>
       </div>
       {showIOSHelp && <p style={{ color: "#d4e2dd", fontSize: 12, lineHeight: 1.6, margin: "12px 0 0" }}>{isIOS ? 'In Safari, tap Share, then “Add to Home Screen”, and confirm.' : 'Open your browser menu and choose “Install app” or “Add to Home screen”.'}</p>}
       <button onClick={install} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", marginTop: 13, minHeight: 44, borderRadius: 10, background: "#42d3b1", color: "#102a27", fontSize: 13, fontWeight: 700 }}>
-        <Download size={16} /> {installEvent ? "Install Trending Now" : "Show installation steps"}
+        <Download size={16} /> {installEvent ? "Install Trending Now" : "Show me how to install"}
       </button>
     </aside>
   );
