@@ -64,20 +64,26 @@ function parseBroadcastContent(content: string): { text: string; media: Broadcas
   } catch { return { text: content, media: [] }; }
 }
 async function readFileAsDataUrl(file: File): Promise<string> {
+  // Read the selected file once, then encode in small 48 KB blocks.
+  // Building one giant binary string can exhaust browser/PWA memory even
+  // when the original MP4 is only a few megabytes.
   try {
-    // File.arrayBuffer() avoids FileReader's data-URL path, which can fail on
-    // larger video files in some browsers and installed PWAs.
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
-    const chunkSize = 0x8000;
-    let binary = "";
+    if (!bytes.length) throw new Error("The selected file is empty.");
+    const chunkSize = 48 * 1024; // divisible by 3, so Base64 blocks join safely
+    const base64: string[] = [];
     for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+      const block = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+      let binary = "";
+      for (let index = 0; index < block.length; index += 1) binary += String.fromCharCode(block[index]);
+      base64.push(btoa(binary));
     }
     const mime = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "application/octet-stream");
-    return `data:${mime};base64,${btoa(binary)}`;
-  } catch {
-    throw new Error(`Could not read ${file.name}. Please choose the video again or check that the file is accessible on this device.`);
+    return `data:${mime};base64,${base64.join("")}`;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error || "Unknown browser file error");
+    throw new Error(`Browser could not read ${file.name}: ${reason}`);
   }
 }
 
