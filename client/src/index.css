@@ -2797,3 +2797,9 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
   -webkit-text-fill-color: #000000 !important;
   opacity: 1 !important;
 }
+
+.shared-link-preview-list{display:flex;flex-direction:column;gap:10px;margin-top:10px;max-width:460px}
+.shared-link-preview-list .shared-link-preview{width:100%;max-width:100%;margin-top:0}
+.shared-link-preview>video{display:block;width:100%;max-height:280px;aspect-ratio:16/9;object-fit:contain;background:#101418}
+.shared-link-preview>img{width:100%;max-height:260px;object-fit:cover}
+@media(max-width:680px){.shared-link-preview-list{max-width:100%}.shared-link-preview>video{max-height:240px}}
