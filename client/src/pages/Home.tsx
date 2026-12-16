@@ -56,6 +56,17 @@ type AdminTab = "post" | "settings" | "reports" | "admins";
 type SelectedMedia = { id: string; file: File; label: string };
 type BroadcastMedia = { url: string; label: string; type: "image" | "video"; fileName: string };
 const MEDIA_POST_PREFIX = "TP_MEDIA_V1:";
+function getMediaMimeType(file: File): string {
+  const supplied = (file.type || "").toLowerCase().split(";")[0].trim();
+  const supported = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime"]);
+  if (supported.has(supplied)) return supplied;
+  const extension = file.name.toLowerCase().split(".").pop() || "";
+  const byExtension: Record<string, string> = {
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+    mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+  };
+  return byExtension[extension] || "";
+}
 function parseBroadcastContent(content: string): { text: string; media: BroadcastMedia[] } {
   if (!content.startsWith(MEDIA_POST_PREFIX)) return { text: content, media: [] };
   try {
@@ -97,7 +108,8 @@ async function readFileAsDataUrl(file: File): Promise<string> {
     for (let index = 0; index < block.length; index += 1) binary += String.fromCharCode(block[index]);
     base64.push(btoa(binary));
   }
-  const mime = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "application/octet-stream");
+  const mime = getMediaMimeType(file);
+  if (!mime) throw new Error(`${file.name}: unsupported file type. Choose PNG, JPG, WebP, GIF, MP4, WebM or MOV.`);
   return `data:${mime};base64,${base64.join("")}`;
 }
 
@@ -367,8 +379,10 @@ export default function Home() {
     if (!files?.length) return;
     const accepted: SelectedMedia[] = [];
     for (const file of Array.from(files)) {
-      if (!["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
-        toast.error(`${file.name}: use an image, MP4, WebM or MOV video`);
+      // Android document providers sometimes report an empty or generic
+      // MIME type for a valid video. Trust a supported filename extension too.
+      if (!getMediaMimeType(file)) {
+        toast.error(`${file.name}: use PNG, JPG, WebP, GIF, MP4, WebM or MOV media`);
         continue;
       }
       if (file.size > 18 * 1024 * 1024) {
@@ -604,7 +618,7 @@ export default function Home() {
       {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">{editingPostId !== null ? "Edit broadcast caption" : "Broadcast caption"}</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
         <div className="media-picker-panel"><div className="media-picker-top"><div><strong>Photos & videos</strong><p>Add up to 12 items to one broadcast. Each item gets its own open and download links.</p></div><label className="media-select-button"><ImagePlus size={15} /> Add media<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={event => { addMediaFiles(event.target.files); event.currentTarget.value = ""; }} /></label></div>
           {editingMedia.length > 0 && <div className="existing-media-note"><strong>{editingMedia.length} existing media item(s)</strong><span>These stay attached when you save this edit.</span></div>}
-          {selectedMedia.length > 0 && <div className="selected-media-list">{selectedMedia.map(item => <div className="selected-media-row" key={item.id}><span className="selected-media-icon">{item.file.type.startsWith("video/") ? <FileVideo size={17} /> : <ImagePlus size={17} />}</span><div className="selected-media-info"><input aria-label="Media label" value={item.label} maxLength={80} onChange={event => setSelectedMedia(current => current.map(media => media.id === item.id ? { ...media, label: event.target.value } : media))} /><small>{item.file.name} · {(item.file.size / (1024 * 1024)).toFixed(1)} MB</small></div><button type="button" className="icon-button small" aria-label={`Remove ${item.file.name}`} onClick={() => setSelectedMedia(current => current.filter(media => media.id !== item.id))}><X size={15} /></button></div>)}</div>}
+          {selectedMedia.length > 0 && <div className="selected-media-list">{selectedMedia.map(item => <div className="selected-media-row" key={item.id}><span className="selected-media-icon">{getMediaMimeType(item.file).startsWith("video/") ? <FileVideo size={17} /> : <ImagePlus size={17} />}</span><div className="selected-media-info"><input aria-label="Media label" value={item.label} maxLength={80} onChange={event => setSelectedMedia(current => current.map(media => media.id === item.id ? { ...media, label: event.target.value } : media))} /><small>{item.file.name} · {(item.file.size / (1024 * 1024)).toFixed(1)} MB</small></div><button type="button" className="icon-button small" aria-label={`Remove ${item.file.name}`} onClick={() => setSelectedMedia(current => current.filter(media => media.id !== item.id))}><X size={15} /></button></div>)}</div>}
         </div><div className="composer-bottom"><span>{postText.length}/3000 · {editingMedia.length + selectedMedia.length}/12 media items · 18 MB max each</span><div className="composer-actions">{editingPostId !== null && <Button type="button" className="outline-button" onClick={() => { setEditingPostId(null); setEditingMedia([]); setSelectedMedia([]); setPostText(""); }}>Cancel edit</Button>}<Button className="modal-primary" disabled={(!postText.trim() && selectedMedia.length + editingMedia.length === 0) || publish.isPending || editPost.isPending || uploadMedia.isPending}><Send size={15} /> {uploadMedia.isPending ? "Uploading media…" : editPost.isPending ? "Saving…" : publish.isPending ? "Publishing…" : editingPostId !== null ? "Save changes" : "Publish broadcast"}</Button></div></div></form>}
       {adminTab === "settings" && <form className="admin-form settings-form" onSubmit={event => { event.preventDefault(); saveSettings.mutate({ description, bio }); }}><div className="avatar-editor"><div className="avatar-editor-image"><Icon src={avatarPreview || channel?.avatarUrl} /></div><div><strong>Channel picture</strong><p>Square PNG, JPG or WebP · up to 2 MB</p><label className="upload-button"><ImagePlus size={15} /> {uploadAvatar.isPending ? "Uploading…" : "Upload picture"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAvatar(event.target.files?.[0])} disabled={uploadAvatar.isPending} /></label></div></div>
         <label className="field-label" htmlFor="channel-bio">Bio <span>{bio.length}/240</span></label><input id="channel-bio" maxLength={240} value={bio} onChange={event => setBio(event.target.value)} placeholder="A short line about your channel" />
