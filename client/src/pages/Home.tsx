@@ -8,7 +8,7 @@ import { Link } from "wouter";
 import { currentSession, isPasswordRecovery, signInWithGoogleCredential, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
+import { ArrowDownToLine, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
 
 
 declare global {
@@ -449,7 +449,7 @@ export default function Home() {
     </aside>
 
     <section className="feed-column">
-      <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><span className="meta-verified-badge" role="img" aria-label="Verified channel"><BadgeCheck size={16} strokeWidth={2.8} /></span></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
+      <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><span className="meta-verified-badge" role="img" aria-label="Official Trending Now verified channel" title="Verified channel"><Check size={13} strokeWidth={3.4} /></span></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
         <div className="header-actions"><Link href="/community" className="app-section-link desktop-community-link"><Users size={15} /> Community</Link><Link href="/community" className="mobile-community-link" aria-label="Open Community chat"><Users size={16} /><span>Community</span></Link><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
