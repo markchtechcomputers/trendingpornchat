@@ -63,13 +63,22 @@ function parseBroadcastContent(content: string): { text: string; media: Broadcas
     return { text: parsed.text || "", media: Array.isArray(parsed.media) ? parsed.media : [] };
   } catch { return { text: content, media: [] }; }
 }
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
-    reader.readAsDataURL(file);
-  });
+async function readFileAsDataUrl(file: File): Promise<string> {
+  try {
+    // File.arrayBuffer() avoids FileReader's data-URL path, which can fail on
+    // larger video files in some browsers and installed PWAs.
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+    }
+    const mime = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : "application/octet-stream");
+    return `data:${mime};base64,${btoa(binary)}`;
+  } catch {
+    throw new Error(`Could not read ${file.name}. Please choose the video again or check that the file is accessible on this device.`);
+  }
 }
 
 function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; className?: string }) {
