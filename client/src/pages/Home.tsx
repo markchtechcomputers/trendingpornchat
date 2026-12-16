@@ -299,7 +299,9 @@ export default function Home() {
   }, [modal]);
 
   const channel = settingsQuery.data;
-  const groupChatOpen = Boolean(channel?.groupChatOpen);
+  // Do not interpret an unresolved settings request as a closed group chat.
+  const groupChatStatusReady = settingsQuery.isSuccess && !!channel;
+  const groupChatOpen = channel?.groupChatOpen === true;
   const groupMessages = [...(groupMessagesQuery.data ?? [])].sort((a, b) => {
     const timeDifference = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     return timeDifference || a.id - b.id;
@@ -447,9 +449,9 @@ export default function Home() {
         <section className="group-chat-section unified-chat-section">
           <div className="group-chat-heading">
             <div className="group-chat-title"><Icon src={channel?.avatarUrl} className="group-chat-icon" /><div><h3>Group chat</h3><span className="group-chat-subtitle">Broadcasts and messages in one timeline</span></div></div>
-            <span className={groupChatOpen ? "group-state is-open" : "group-state"}><i />{groupChatOpen ? "Open" : "Closed"}</span>
+            <span className={groupChatStatusReady ? (groupChatOpen ? "group-state is-open" : "group-state") : "group-state is-loading"}><i />{groupChatStatusReady ? (groupChatOpen ? "Open" : "Closed") : "Checking…"}</span>
           </div>
-          {!groupChatOpen && <p className="group-closed-note">Chat is paused by an admin. Previous messages are still available.</p>}
+          {groupChatStatusReady && !groupChatOpen && <p className="group-closed-note">Chat is paused by an admin. Previous messages are still available.</p>}
           <div className="activity-timeline">
             {(feedQuery.isLoading || groupMessagesQuery.isLoading) && timeline.length === 0 ? <p className="group-empty">Loading conversation…</p> :
               feedQuery.isError && groupMessagesQuery.isError ? <div className="empty-feed"><ShieldAlert size={24} /><p>The conversation couldn’t load. Check your connection and try again.</p><Button className="outline-button" onClick={() => { void feedQuery.refetch(); void groupMessagesQuery.refetch(); }}>Retry</Button></div> :
@@ -507,11 +509,11 @@ export default function Home() {
         </section>
         <div className="feed-bottom-note"><span className="signal-dot" /> You’re all caught up</div>
       </div>
-      {groupChatOpen ? <form className="group-message-composer" onSubmit={event => { event.preventDefault(); if (groupMessageText.trim()) sendGroupMessage.mutate({ content: groupMessageText.trim() }); }}>
+      {!groupChatStatusReady ? <div className="group-message-composer is-loading" aria-live="polite"><span className="group-loading-indicator" /> <span>Checking group chat…</span></div> : groupChatOpen ? <form className="group-message-composer" onSubmit={event => { event.preventDefault(); if (groupMessageText.trim()) sendGroupMessage.mutate({ content: groupMessageText.trim() }); }}>
         <input aria-label="Write a group message" maxLength={2000} value={groupMessageText} onChange={event => setGroupMessageText(event.target.value)} placeholder="Write a message to the group…" />
         <Button className="modal-primary" disabled={!groupMessageText.trim() || sendGroupMessage.isPending}><Send size={15} /> {sendGroupMessage.isPending ? "Sending…" : "Send"}</Button>
       </form> : <div className="group-message-composer is-closed"><LockKeyhole size={14} /><span>Group chat is closed. Only admins can reopen it.</span></div>}
-      <footer className="feed-footer"><span><LockKeyhole size={13} /> {groupChatOpen ? "Group chat is open to members." : "Members can react to broadcasts."}</span><button onClick={openShare}>Invite someone <ArrowDownToLine size={13} /></button></footer>
+      <footer className="feed-footer"><span>{!groupChatStatusReady ? <><span className="group-loading-indicator" /> Checking group chat status…</> : <><LockKeyhole size={13} /> {groupChatOpen ? "Group chat is open to members." : "Members can react to broadcasts."}</>}</span><button onClick={openShare}>Invite someone <ArrowDownToLine size={13} /></button></footer>
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
