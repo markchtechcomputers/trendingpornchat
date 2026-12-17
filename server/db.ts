@@ -677,7 +677,6 @@ export async function discoverDatingProfiles(userId:number,location?:{latitude:n
 }
 export async function likeDatingProfile(from:number,to:number){
  if(from===to)throw new Error("You cannot like your own profile.");
- const sub=await assertDatingSubscription(from);if(!sub.active)throw new Error("An active Chat Premium subscription is required to use Dating.");
  const [target,blocks]=await Promise.all([
   request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,is_active,is_moderated&user_id=eq.${to}&limit=1`}),
   request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(and(blocker_id.eq.${from},blocked_id.eq.${to}),and(blocker_id.eq.${to},blocked_id.eq.${from}))`})
