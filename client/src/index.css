@@ -495,7 +495,7 @@ html.dark .settings-profile-preview span:not(.member-avatar) { color:#9aaba4; }
 /* Message permissions and WhatsApp-style swipe replies */
 .cm-msg{position:relative;touch-action:pan-y}
 .cm-msg-body{min-width:0;max-width:100%}
-.cm-msg-tools{display:flex;align-items:center;gap:4px;align-self:center;opacity:0;transition:opacity .15s}
+.cm-msg-tools{display:flex;align-items:center;gap:4px;align-self:center;opacity:1;transition:opacity .15s}
 .cm-msg:hover .cm-msg-tools,.cm-msg:focus-within .cm-msg-tools{opacity:1}
 .cm-msg-tools button{display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--cm-line);border-radius:50%;background:#fff;color:#6d8177;cursor:pointer}
 .cm-msg-tools button:hover{background:#eaf8f2;color:#168c70}

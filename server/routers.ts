@@ -336,11 +336,13 @@ export const appRouter = router({
       try{return await datingMessages(input.matchId,ctx.user.id);}
       catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
     }),
-    sendMessage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{
+    sendMessage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),content:z.string().trim().min(1).max(5000)})).mutation(async({ctx,input})=>{
       try{
         const recipientId=await datingChatRecipient(input.matchId,ctx.user.id);
         const result=await sendDatingMessage(input.matchId,ctx.user.id,input.content);
-        await sendPushSafely({title:"New dating message from "+(ctx.user.name||"Someone"),body:input.content.slice(0,110)||"You received a new message.",url:"/",tag:"dating-message-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
+        let notificationBody=input.content;
+        if(notificationBody.startsWith("TP_DATING_REPLY_V1:")){try{notificationBody=JSON.parse(notificationBody.slice("TP_DATING_REPLY_V1:".length)).text||"Replied to your message.";}catch{notificationBody="Replied to your message.";}}
+        await sendPushSafely({title:"New dating message from "+(ctx.user.name||"Someone"),body:notificationBody.slice(0,110)||"You received a new message.",url:"/",tag:"dating-message-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
         return result;
       }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
     }),
