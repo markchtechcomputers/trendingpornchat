@@ -180,7 +180,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
-    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey,planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month"})),
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
     initializeMobileMoneyPayment: protectedProcedure.input(z.object({
       phone: z.string().trim().min(9).max(16),
       provider: z.enum(["mpesa", "atl"]),

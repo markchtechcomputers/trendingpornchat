@@ -101,7 +101,11 @@ export default function Dating() {
     const email=payQ.data?.email;
     const planCode=payQ.data?.planCode;
     if(!publicKey||!email||!planCode){
-      toast.error("Paystack is not fully configured. Please contact support.");
+      const missing:string[]=[];
+      if(!publicKey)missing.push("PAYSTACK_PUBLIC_KEY");
+      if(!planCode)missing.push("PAYSTACK_DATING_PLAN_CODE (or PAYSTACK_PLAN_CODE)");
+      if(!email)missing.push("your Trending Now account email");
+      toast.error("Card checkout is not ready. Missing: "+missing.join(", ")+". Ask the administrator to check Render settings.");
       return;
     }
     const PaystackPopup=(window as any).PaystackPop;

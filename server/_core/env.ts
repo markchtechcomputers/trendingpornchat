@@ -20,7 +20,7 @@ export const ENV = {
   get paystackPublicKey() { return process.env.PAYSTACK_PUBLIC_KEY ?? ""; },
   get paystackWebhookSecret() { return process.env.PAYSTACK_WEBHOOK_SECRET ?? ""; },
   get datingPaymentUrl() { return process.env.DATING_PAYMENT_URL ?? "https://paystack.shop/pay/4p07am-01y"; },
-  get paystackDatingPlanCode() { return process.env.PAYSTACK_DATING_PLAN_CODE ?? ""; },
+  get paystackDatingPlanCode() { return (process.env.PAYSTACK_DATING_PLAN_CODE ?? process.env.PAYSTACK_PLAN_CODE ?? "").trim(); },
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
 };
