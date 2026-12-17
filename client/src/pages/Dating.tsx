@@ -31,13 +31,11 @@ async function preparePhoto(file: File): Promise<string> {
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.82);
 }
-function distanceLabel(km: number | null) {
+function distanceLabel(km: number | null,unit:"km"|"mi"="km") {
   if (km == null) return "Distance unavailable";
-  if (km <= 5) return "Within 5 km";
-  if (km <= 10) return "5–10 km away";
-  if (km <= 25) return "10–25 km away";
-  if (km <= 50) return "25–50 km away";
-  return "50+ km away";
+  const value=unit==="mi"?km/1.60934:km;
+  const rounded=Math.max(1,Math.round(value));
+  return `${rounded} ${unit} away`;
 }
 function DatingPersonCard({person,onLike,onReport,onBlock,liking}:{person:any;onLike:()=>void;onReport:()=>void;onBlock:()=>void;liking:boolean}) {
   const photos: string[] = person.photoUrls?.length ? person.photoUrls : person.avatarUrl ? [person.avatarUrl] : [];
@@ -51,7 +49,7 @@ function DatingPersonCard({person,onLike,onReport,onBlock,liking}:{person:any;on
       <span>{person.intention?.replaceAll("_"," ")||"Getting to know people"}</span>
       {photos.length>1&&<><button type="button" className="dating-photo-nav prev" onClick={()=>movePhoto(-1)} disabled={photoIndex===0} aria-label="Previous photo">‹</button><button type="button" className="dating-photo-nav next" onClick={()=>movePhoto(1)} disabled={photoIndex===photos.length-1} aria-label="Next photo">›</button><div className="dating-photo-dots">{photos.map((_:string,i:number)=><button type="button" key={i} className={i===photoIndex?"active":""} onClick={()=>setPhotoIndex(i)} aria-label={"Show photo "+(i+1)}/>)}</div><small className="dating-photo-count">{photoIndex+1} / {photos.length}</small></>}
     </div>
-    <div className="dating-person-info"><h3>{person.name}{person.age?`, ${person.age}`:""}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm)}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-person-details">{person.education&&<span>Education: {person.education}</span>}{person.work&&<span>Work: {person.work}</span>}{person.pets&&person.pets!=="no_preference"&&<span>Pets: {person.pets.replaceAll("_"," ")}</span>}{person.loveLanguage&&<span>Love language: {({words:"Words of affirmation",quality_time:"Quality time",gifts:"Receiving gifts",acts:"Acts of service",touch:"Physical touch"} as Record<string,string>)[person.loveLanguage]||person.loveLanguage}</span>}</div><div className="dating-card-actions"><button className="dating-like" onClick={onLike} disabled={liking}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={onReport}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={onBlock}><X size={15}/></button></div></div>
+    <div className="dating-person-info"><h3>{person.name}{person.age?`, ${person.age}`:""}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm,person.distanceUnit||"km")}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-person-details">{person.education&&<span>Education: {person.education}</span>}{person.work&&<span>Work: {person.work}</span>}{person.pets&&person.pets!=="no_preference"&&<span>Pets: {person.pets.replaceAll("_"," ")}</span>}{person.loveLanguage&&<span>Love language: {({words:"Words of affirmation",quality_time:"Quality time",gifts:"Receiving gifts",acts:"Acts of service",touch:"Physical touch"} as Record<string,string>)[person.loveLanguage]||person.loveLanguage}</span>}</div><div className="dating-card-actions"><button className="dating-like" onClick={onLike} disabled={liking}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={onReport}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={onBlock}><X size={15}/></button></div></div>
   </article>;
 }
 export default function Dating() {
@@ -181,7 +179,7 @@ export default function Dating() {
     return()=>window.clearInterval(timer);
   },[mobilePayment,verifyMobileMoneyPayment.mutateAsync,payQ.refetch]);
   const matches=matchesQ.data||[];
-  const filteredPeople=useMemo(()=>(discoverQ.data||[]).filter(person=>(genderFilter==="all"||person.gender===genderFilter)&&(intentionFilter==="all"||person.intention===intentionFilter)&&(distanceFilter==="all"||person.distanceKm==null||person.distanceKm<=Number(distanceFilter))),[discoverQ.data,genderFilter,intentionFilter,distanceFilter]);
+  const filteredPeople=useMemo(()=>(discoverQ.data||[]).filter(person=>(genderFilter==="all"||person.gender===genderFilter)&&(intentionFilter==="all"||person.intention===intentionFilter)&&(distanceFilter==="all"||person.distanceKm==null||(distanceUnit==="mi"?person.distanceKm/1.60934:person.distanceKm)<=Number(distanceFilter))),[discoverQ.data,genderFilter,intentionFilter,distanceFilter]);
   const activeMessages=useMemo(()=>messagesQ.data||[],[messagesQ.data]);
   const requestLocation=()=>{if(!navigator.geolocation){toast.error("Location is not available in this browser.");return;}setLocationTracking(true);toast.info("Allow location access to keep your approximate distance up to date.");};
   useEffect(()=>{
