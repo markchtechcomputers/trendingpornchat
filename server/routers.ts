@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
+import { datingSubscriptionStatus, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -177,6 +178,44 @@ export const appRouter = router({
     reports: adminProcedure.query(() => getPostReports()),
     resolveReport: adminProcedure.input(z.object({ reportId: z.number().int().positive() }))
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
+  }),
+  dating: router({
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
+    profile: protectedProcedure.query(({ctx})=>myDatingProfile(ctx.user.id)),
+    saveProfile: protectedProcedure.input(z.object({
+      dateOfBirth:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+      gender:z.enum(["woman","man","nonbinary","other"]),
+      interestedIn:z.array(z.enum(["woman","man","nonbinary","other"])).min(1).max(4),
+      intention:z.enum(["friendship","casual_dating","serious_relationship","hookup","sugar_dating"]),
+      bio:z.string().trim().max(600).default(""),
+      cityLabel:z.string().trim().max(100).default(""),
+      latitude:z.number().min(-90).max(90).nullable().optional(),
+      longitude:z.number().min(-180).max(180).nullable().optional(),
+      photoUrls:z.array(z.string().url().max(2048)).max(5),
+      confirmAdult:z.literal(true)
+    })).mutation(async({ctx,input})=>{
+      try{return await saveDatingProfile(ctx.user.id,{...input});}
+      catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Profile could not be saved"});}
+    }),
+    discover: protectedProcedure.input(z.object({latitude:z.number().min(-90).max(90).optional(),longitude:z.number().min(-180).max(180).optional()})).query(async({ctx,input})=>{
+      try{return await discoverDatingProfiles(ctx.user.id,input.latitude!==undefined&&input.longitude!==undefined?{latitude:input.latitude,longitude:input.longitude}:undefined);}
+      catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Profiles could not be loaded"});}
+    }),
+    like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
+      try{return await likeDatingProfile(ctx.user.id,input.userId);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
+    }),
+    matches: protectedProcedure.query(({ctx})=>datingMatches(ctx.user.id)),
+    messages: protectedProcedure.input(z.object({matchId:z.number().int().positive()})).query(async({ctx,input})=>{
+      try{return await datingMessages(input.matchId,ctx.user.id);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+    }),
+    sendMessage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{
+      try{return await sendDatingMessage(input.matchId,ctx.user.id,input.content);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+    }),
+    block: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(({ctx,input})=>blockDatingUser(ctx.user.id,input.userId)),
+    report: protectedProcedure.input(z.object({userId:z.number().int().positive(),reason:z.enum(["underage","harassment","fake_profile","nonconsensual","other"]),details:z.string().trim().max(1000).default("")})).mutation(({ctx,input})=>reportDatingUser(ctx.user.id,input.userId,input.reason,input.details))
   }),
   community: router({
     searchUsers: protectedProcedure.input(z.object({q:z.string().trim().min(2).max(60)})).query(({ctx,input})=>searchCommunityUsers(ctx.user.id,input.q)),
