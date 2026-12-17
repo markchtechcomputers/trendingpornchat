@@ -661,7 +661,9 @@ export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;
  const user=await request<DbUser[]>("tp_chat_users",{query:`select=id&id=eq.${userId}&limit=1`});if(!user[0])throw new Error("Account not found.");
  const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,is_moderated:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
  await request("tp_chat_dating_profiles",{method:"POST",query:"on_conflict=user_id",body:values,prefer:"resolution=merge-duplicates,return=minimal"});
- return {success:true};
+ const saved=await myDatingProfile(userId);
+ if(!saved)throw new Error("Your profile could not be confirmed after saving. Please try again.");
+ return saved;
 }
 export async function myDatingProfile(userId:number){
  const rows=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,photo_urls,is_active,is_moderated&user_id=eq.${userId}&limit=1`});
