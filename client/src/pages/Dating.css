@@ -189,3 +189,23 @@
 
 /* Compact icon-only profile shortcut in the dating header. */
 .dating-profile-button.dating-profile-icon-only{width:42px;min-width:42px;height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
+
+
+/* Mobile-money STK push confirmation dialog */
+.dating-payment-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:rgba(8,15,30,.68);backdrop-filter:blur(5px)}
+.dating-payment-dialog{position:relative;width:min(100%,430px);max-height:min(88vh,700px);overflow:auto;display:grid;justify-items:center;gap:14px;padding:30px 24px 24px;border:1px solid var(--border,#e3e8f0);border-radius:22px;background:var(--card,#fff);color:var(--foreground,#172033);box-shadow:0 24px 80px rgba(0,0,0,.28);text-align:center}
+.dating-payment-close{position:absolute;top:12px;right:12px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--background,#f3f5f9);color:inherit}
+.dating-payment-close:disabled{opacity:.35;cursor:not-allowed}
+.dating-payment-mark{width:66px;height:66px;display:grid;place-items:center;border-radius:50%;background:#e8f1ff;color:#2457d6}
+.dating-payment-mark.success{background:#e5f8ee;color:#087c48}
+.dating-payment-mark.failed,.dating-payment-mark.expired{background:#fff0ed;color:#c24132}
+.dating-payment-dialog h2{margin:0;font-size:22px;line-height:1.2}
+.dating-payment-dialog>p{margin:0;color:var(--muted-foreground,#64748b);font-size:14px;line-height:1.6}
+.dating-payment-steps{width:100%;display:grid;gap:10px;padding:15px;border-radius:13px;background:var(--background,#f5f7fb);text-align:left;font-size:13px}
+.dating-payment-steps b{font-size:14px}
+.dating-payment-steps span{color:var(--muted-foreground,#536176)}
+.dating-payment-steps small{padding-top:7px;border-top:1px solid var(--border,#dfe5ee);color:#2457d6;font-weight:700}
+.dating-payment-dialog>.dating-primary,.dating-payment-dialog>.dating-secondary{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px}
+.dating-payment-spinner{width:28px;height:28px;border:3px solid rgba(36,87,214,.2);border-top-color:#2457d6;border-radius:50%;animation:dating-pay-spin .8s linear infinite}
+@keyframes dating-pay-spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){.dating-payment-overlay{align-items:end;padding:10px}.dating-payment-dialog{width:100%;border-radius:22px 22px 16px 16px;padding:28px 18px 20px}}
