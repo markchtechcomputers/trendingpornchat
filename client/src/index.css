@@ -2818,3 +2818,26 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .cm-mobile-list-empty{padding:20px;color:var(--cm-muted);font-size:12px}
 .cm-mobile-search{display:block;width:calc(100% - 36px);height:44px;margin:6px 18px 12px;padding:0 13px;border:1px solid var(--cm-line);border-radius:11px;background:#fff;color:var(--cm-ink);font:inherit;font-size:13px}
 @media(max-width:680px){.cm-mobile-tab-content{display:block;min-height:calc(100dvh - 58px);overflow:auto;background:var(--cm-soft)}.cm-mobile-tab-content + .cm-welcome{display:none}}
+
+
+/* Monthly Dating & Hookup pass gate for private community tabs */
+.cm-tab-lock{margin-left:auto;opacity:.85}
+.cm-locked-sidebar{display:grid;justify-items:center;text-align:center;gap:9px;padding:26px 16px;color:var(--muted-foreground,#64748b)}
+.cm-locked-sidebar b{color:var(--foreground,#172033);font-size:13px}
+.cm-locked-sidebar small{font-size:11px;line-height:1.5}
+.cm-locked-sidebar button{border:0;border-radius:9px;padding:9px 13px;background:var(--primary,#2563eb);color:white;font-weight:700;cursor:pointer}
+.cm-paid-lock-screen{position:relative;display:grid;place-items:center;min-height:min(720px,calc(100dvh - 90px));padding:24px;background:var(--background,#f8fafc);overflow:auto}
+.cm-paid-lock-card{width:min(100%,470px);padding:clamp(22px,5vw,38px);border:1px solid var(--border,#e2e8f0);border-radius:22px;background:var(--card,#fff);box-shadow:0 16px 48px rgba(15,23,42,.08);color:var(--foreground,#172033)}
+.cm-paid-lock-icon{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(37,99,235,.1);color:var(--primary,#2563eb)}
+.cm-paid-eyebrow{margin:20px 0 8px;font-size:10px;letter-spacing:.12em;font-weight:800;color:var(--primary,#2563eb)}
+.cm-paid-lock-card h1{font-size:clamp(23px,4vw,30px);line-height:1.15;margin:0 0 10px}
+.cm-paid-lock-card>p:not(.cm-paid-eyebrow){font-size:13px;line-height:1.65;color:var(--muted-foreground,#64748b);margin:0}
+.cm-paid-price{font-size:28px;font-weight:850;margin:18px 0 14px}
+.cm-paid-price small{font-size:12px;font-weight:500;color:var(--muted-foreground,#64748b)}
+.cm-paid-lock-card ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:12px}
+.cm-paid-lock-card li{display:flex;align-items:center;gap:10px;font-size:13px}
+.cm-paid-lock-card li svg{color:var(--primary,#2563eb);flex:none}
+.cm-paid-lock-card>button{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;padding:14px 16px;background:var(--primary,#2563eb);color:white;font-weight:750;cursor:pointer}
+.cm-paid-lock-card>button svg{transform:rotate(180deg)}
+.cm-paid-note{display:block;text-align:center;margin-top:13px;font-size:10px;line-height:1.5;color:var(--muted-foreground,#64748b)}
+@media(max-width:640px){.cm-paid-lock-screen{min-height:calc(100dvh - 72px);padding:14px}.cm-paid-lock-card{border-radius:17px}}
