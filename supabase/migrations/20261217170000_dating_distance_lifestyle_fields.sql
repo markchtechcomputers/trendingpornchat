@@ -11,4 +11,4 @@ alter table public.tp_chat_dating_profiles
   drop constraint if exists tp_chat_dating_profiles_distance_unit_check,
   add constraint tp_chat_dating_profiles_distance_unit_check check (distance_unit in ('km','mi')),
   drop constraint if exists tp_chat_dating_profiles_max_distance_check,
-  add constraint tp_chat_dating_profiles_max_distance_check check (max_distance between 5 and 99999);
+  add constraint tp_chat_dating_profiles_max_distance_check check (max_distance between 1 and 99999);
