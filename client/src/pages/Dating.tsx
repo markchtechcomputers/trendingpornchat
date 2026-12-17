@@ -53,8 +53,8 @@ function DatingPersonCard({person,onLike,onReport,onBlock,liking}:{person:any;on
     <div className="dating-person-info"><h3>{person.name}{person.age?`, ${person.age}`:""}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm,person.distanceUnit||"km")}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-person-details">{person.education&&<span>Education: {person.education}</span>}{person.work&&<span>Work: {person.work}</span>}{person.pets&&person.pets!=="no_preference"&&<span>Pets: {person.pets.replaceAll("_"," ")}</span>}{person.loveLanguage&&<span>Love language: {({words:"Words of affirmation",quality_time:"Quality time",gifts:"Receiving gifts",acts:"Acts of service",touch:"Physical touch"} as Record<string,string>)[person.loveLanguage]||person.loveLanguage}</span>}</div><div className="dating-card-actions"><button className="dating-like" onClick={onLike} disabled={liking}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={onReport}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={onBlock}><X size={15}/></button></div></div>
   </article>;
 }
-export default function Dating() {
-  const [tab,setTab]=useState<DatingTab>("discover");
+export default function Dating({initialTab="discover"}:{initialTab?:DatingTab}={}) {
+  const [tab,setTab]=useState<DatingTab>(initialTab);
   const [dateOfBirth,setDateOfBirth]=useState("");
   const [gender,setGender]=useState<"woman"|"man"|"nonbinary"|"other">("woman");
   const [interestedIn,setInterestedIn]=useState<string[]>(["man"]);
