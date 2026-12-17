@@ -217,7 +217,7 @@ export const appRouter = router({
     like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
       try{
         const result=await likeDatingProfile(ctx.user.id,input.userId);
-        if(result.matched)await sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/dating",tag:"dating-match-"+result.matchId},undefined,[input.userId]);
+        if(result.matched)await sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId},undefined,[input.userId]);
         return result;
       }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
     }),
@@ -230,7 +230,7 @@ export const appRouter = router({
       try{
         const recipientId=await datingChatRecipient(input.matchId,ctx.user.id);
         const result=await sendDatingMessage(input.matchId,ctx.user.id,input.content);
-        await sendPushSafely({title:"New dating message from "+(ctx.user.name||"Someone"),body:input.content.slice(0,110)||"You received a new message.",url:"/dating",tag:"dating-message-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
+        await sendPushSafely({title:"New dating message from "+(ctx.user.name||"Someone"),body:input.content.slice(0,110)||"You received a new message.",url:"/",tag:"dating-message-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
         return result;
       }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
     }),
@@ -247,7 +247,7 @@ export const appRouter = router({
         const uploaded=await storagePutPrivate("dating/chat/"+input.matchId+"/"+ctx.user.id+"/"+crypto.randomUUID()+"."+ext,data,mime);
         const recipientId=await datingChatRecipient(input.matchId,ctx.user.id);
         await sendDatingMessage(input.matchId,ctx.user.id,"TP_DATING_IMAGE_V1:"+JSON.stringify({storageKey:uploaded.key,mime}));
-        await sendPushSafely({title:"Photo from "+(ctx.user.name||"your match"),body:"Your match sent you a photo. Tap to view it.",url:"/dating",tag:"dating-photo-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
+        await sendPushSafely({title:"Photo from "+(ctx.user.name||"your match"),body:"Your match sent you a photo. Tap to view it.",url:"/",tag:"dating-photo-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
         return {success:true};
       }catch(e){if(e instanceof TRPCError)throw e;throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Photo could not be sent"});}
     }),
