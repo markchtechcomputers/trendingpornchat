@@ -745,5 +745,5 @@ export async function recordPaystackDatingCharge(input:{eventKey:string;eventTyp
  const previousEnd=current[0]?.current_period_end?new Date(current[0].current_period_end):null;
  const end=previousEnd&&previousEnd.getTime()>periodEnd.getTime()?previousEnd:periodEnd;
  await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode||null,plan_code:input.planCode||null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
- return {granted:true,userId:user.id,expiresAt:end.toISOString()};
+ return {granted:true,reason:null,userId:user.id,expiresAt:end.toISOString()};
 }
