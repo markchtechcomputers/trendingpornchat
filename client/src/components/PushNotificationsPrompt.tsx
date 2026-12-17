@@ -95,7 +95,7 @@ export default function PushNotificationsPrompt() {
       <button onClick={dismiss} aria-label="Dismiss notification prompt" style={{ position: "absolute", right: 9, top: 9, color: "#b5c8c1", background: "transparent", padding: 5 }}><X size={16} /></button>
       <div style={{ display: "flex", alignItems: "center", gap: 11, paddingRight: 20 }}>
         <span style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 12, background: "#244b43", color: "#63e3c1" }}><Bell size={21} /></span>
-        <div><strong style={{ display: "block", fontSize: 14 }}>Stay updated</strong><span style={{ color: "#b5c8c1", fontSize: 12 }}>Get alerts when new texts and clips are posted, even when the app is closed.</span></div>
+        <div><strong style={{ display: "block", fontSize: 14 }}>Stay updated</strong><span style={{ color: "#b5c8c1", fontSize: 12 }}>Get alerts for new posts, messages and mutual matches, even when the app is closed.</span></div>
       </div>
       <button onClick={enable} disabled={busy} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", marginTop: 13, minHeight: 42, borderRadius: 10, background: "#42d3b1", color: "#102a27", fontSize: 12, fontWeight: 700, opacity: busy ? 0.7 : 1 }}>
         <Bell size={15} /> {busy ? "Enabling…" : "Enable notifications"}
