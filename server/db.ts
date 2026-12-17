@@ -670,10 +670,10 @@ export async function discoverDatingProfiles(userId:number,location?:{latitude:n
   request<Array<{user_one_id:number;user_two_id:number}>>("tp_chat_dating_matches",{query:`select=user_one_id,user_two_id&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})`}),
  ]);
  const blocked=new Set(blocks.flatMap(b=>[b.blocker_id,b.blocked_id]));const liked=new Set(likes.map(x=>x.to_user_id));const matched=new Set(matches.map(m=>m.user_one_id===userId?m.user_two_id:m.user_one_id));
- const visible=profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&p.interested_in.includes(mine.gender)&&mine.interested_in.includes(p.gender)&&ageFromDob(p.date_of_birth)>=18);
+ const visible=profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&ageFromDob(p.date_of_birth)>=18);
  const ids=visible.map(p=>p.user_id);const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:"select=id,name,avatar_url&id="+filterIn(ids)}):[];
  const viewerLat=location?.latitude??mine.latitude,viewerLon=location?.longitude??mine.longitude;
- return visible.map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;const u=users.find(x=>x.id===p.user_id);return{userId:p.user_id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
+ return visible.map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;const u=users.find(x=>x.id===p.user_id);return{userId:p.user_id,name:u?.name||"Member",age:ageFromDob(p.date_of_birth),avatarUrl:u?.avatar_url||null,gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
  .slice(0,100);
 }
 export async function likeDatingProfile(from:number,to:number){
