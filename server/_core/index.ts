@@ -137,7 +137,7 @@ async function startServer() {
       const transactionPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
       const metadataUserId = Number(metadata.user_id);
       if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
-      if (metadata.purpose !== "dating_chat_subscription" || !Number.isSafeInteger(metadataUserId) || metadataUserId <= 0 || !email || amount !== 19000 || currency !== "KES" || transactionPlanCode !== ENV.paystackDatingPlanCode) {
+      if (metadata.purpose !== "dating_chat_subscription" || !Number.isSafeInteger(metadataUserId) || metadataUserId <= 0 || !email || amount !== 19000 || currency !== "KES" || (transactionPlanCode && transactionPlanCode !== ENV.paystackDatingPlanCode)) {
         console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
         return res.status(200).json({ received: true, eligible: false });
       }
