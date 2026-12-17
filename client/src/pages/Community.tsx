@@ -54,6 +54,15 @@ export default function Community(){
  const [call,setCall]=useState<any>(null),[incoming,setIncoming]=useState<any>(null),[muted,setMuted]=useState(false),[cameraOff,setCameraOff]=useState(false),[localStream,setLocalStream]=useState<MediaStream|null>(null),[remoteStream,setRemoteStream]=useState<MediaStream|null>(null);
  const pc=useRef<RTCPeerConnection|null>(null),local=useRef<MediaStream|null>(null),iceQueue=useRef<any[]>([]),lastSignal=useRef(0),localVideo=useRef<HTMLVideoElement>(null),remoteVideo=useRef<HTMLVideoElement>(null),remoteAudio=useRef<HTMLAudioElement>(null);
  const notificationRouteHandled=useRef(false);
+ // Keep the installed app inside Trending Now when the device/browser Back
+ // button is pressed from Community, Dating, Profile or an open conversation.
+ const [,setLocation]=useLocation();
+ useEffect(()=>{
+  const handleCommunityBack=()=>setLocation("/");
+  window.history.pushState({trendingNowCommunityBackGuard:true},"",window.location.href);
+  window.addEventListener("popstate",handleCommunityBack);
+  return()=>window.removeEventListener("popstate",handleCommunityBack);
+ },[setLocation]);
  
  const paymentQ=trpc.dating.paymentInfo.useQuery(undefined,{enabled:signedIn,refetchInterval:10000});
  const communityPaid=!!paymentQ.data?.active;
