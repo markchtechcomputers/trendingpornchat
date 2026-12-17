@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
-import { datingSubscriptionStatus, recordPaystackDatingCharge, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
+import { datingSubscriptionStatus, recordPaystackDatingCharge, updateDatingLocation, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -261,6 +261,10 @@ export const appRouter = router({
       const ext=mime==="image/jpeg"?"jpg":mime.split("/")[1];
       const uploaded=await storagePutPublic("dating/profile-"+ctx.user.id+"-"+crypto.randomUUID()+"."+ext,data,mime);
       return {url:uploaded.url};
+    }),
+    updateLocation: protectedProcedure.input(z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180)})).mutation(async({ctx,input})=>{
+      try{return await updateDatingLocation(ctx.user.id,input.latitude,input.longitude);}
+      catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Location could not be updated"});}
     }),
     profile: protectedProcedure.query(({ctx})=>myDatingProfile(ctx.user.id)),
     saveProfile: protectedProcedure.input(z.object({
