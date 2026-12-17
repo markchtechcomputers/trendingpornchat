@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Heart, MapPin, MessageCircle, Reply, ShieldAlert, ShieldCheck, Upload, X, Lock, RefreshCw, UserRound, Sparkles, ImagePlus } from "lucide-react";
+import { Heart, MapPin, MessageCircle, Reply, ShieldAlert, ShieldCheck, BadgeCheck, Upload, X, Lock, RefreshCw, UserRound, Sparkles, ImagePlus } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import "./Dating.css";
 
@@ -58,7 +58,7 @@ function DatingPersonCard({person,onLike,onReport,onBlock,liking}:{person:any;on
       <span>{person.intention?.replaceAll("_"," ")||"Getting to know people"}</span>
       {photos.length>1&&<><button type="button" className="dating-photo-nav prev" onClick={()=>movePhoto(-1)} disabled={photoIndex===0} aria-label="Previous photo">‹</button><button type="button" className="dating-photo-nav next" onClick={()=>movePhoto(1)} disabled={photoIndex===photos.length-1} aria-label="Next photo">›</button><div className="dating-photo-dots">{photos.map((_:string,i:number)=><button type="button" key={i} className={i===photoIndex?"active":""} onClick={()=>setPhotoIndex(i)} aria-label={"Show photo "+(i+1)}/>)}</div><small className="dating-photo-count">{photoIndex+1} / {photos.length}</small></>}
     </div>
-    <div className="dating-person-info"><h3>{person.name}{person.age?`, ${person.age}`:""}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm,person.distanceUnit||"km")}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-person-details">{person.education&&<span>Education: {person.education}</span>}{person.work&&<span>Work: {person.work}</span>}{person.pets&&person.pets!=="no_preference"&&<span>Pets: {person.pets.replaceAll("_"," ")}</span>}{person.loveLanguage&&<span>Love language: {({words:"Words of affirmation",quality_time:"Quality time",gifts:"Receiving gifts",acts:"Acts of service",touch:"Physical touch"} as Record<string,string>)[person.loveLanguage]||person.loveLanguage}</span>}</div><div className="dating-card-actions"><button className="dating-like" onClick={onLike} disabled={liking}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={onReport}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={onBlock}><X size={15}/></button></div></div>
+    <div className="dating-person-info"><h3>{person.name}{person.age?`, ${person.age}`:""}{person.isVerified&&<BadgeCheck className="dating-verified-icon" size={17} aria-label="Verified member"/>}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm,person.distanceUnit||"km")}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-person-details">{person.education&&<span>Education: {person.education}</span>}{person.work&&<span>Work: {person.work}</span>}{person.pets&&person.pets!=="no_preference"&&<span>Pets: {person.pets.replaceAll("_"," ")}</span>}{person.loveLanguage&&<span>Love language: {({words:"Words of affirmation",quality_time:"Quality time",gifts:"Receiving gifts",acts:"Acts of service",touch:"Physical touch"} as Record<string,string>)[person.loveLanguage]||person.loveLanguage}</span>}</div><div className="dating-card-actions"><button className="dating-like" onClick={onLike} disabled={liking}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={onReport}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={onBlock}><X size={15}/></button></div></div>
   </article>;
 }
 export default function Dating({initialTab="discover"}:{initialTab?:DatingTab}={}) {
@@ -92,7 +92,13 @@ export default function Dating({initialTab="discover"}:{initialTab?:DatingTab}={
   const [genderFilter,setGenderFilter]=useState("all");
   const [intentionFilter,setIntentionFilter]=useState("all");
   const [distanceFilter,setDistanceFilter]=useState("all");
+  const [verificationPhone,setVerificationPhone]=useState("");
+  const [verificationProvider,setVerificationProvider]=useState<"mpesa"|"atl">("mpesa");
+  const [verificationPayment,setVerificationPayment]=useState<{reference:string;startedAt:number}|null>(null);
   const payQ=trpc.dating.paymentInfo.useQuery(undefined,{refetchInterval:5000});
+  const verificationQ=trpc.dating.verificationStatus.useQuery(undefined,{refetchInterval:10000});
+  const initializeVerificationMobileMoney=trpc.dating.initializeVerificationMobileMoney.useMutation();
+  const verifyLifetimeVerification=trpc.dating.verifyLifetimeVerification.useMutation();
   const updateLocation=trpc.dating.updateLocation.useMutation({onError:e=>toast.error("Location could not be refreshed: "+e.message)});
   const initializeMobileMoneyPayment=trpc.dating.initializeMobileMoneyPayment.useMutation();
   const verifyMobileMoneyPayment=trpc.dating.verifyMobileMoneyPayment.useMutation();
@@ -118,6 +124,27 @@ export default function Dating({initialTab="discover"}:{initialTab?:DatingTab}={
   const report=trpc.dating.report.useMutation({onSuccess:()=>toast.success("Report sent to the moderation team."),onError:e=>toast.error(e.message)});
   const myProfile=profileQ.data;
   const active=!!payQ.data?.active;
+
+  const startVerificationCardPayment=()=>{
+    const publicKey=payQ.data?.publicKey,email=payQ.data?.email;
+    if(!publicKey||!email){toast.error("Add an email to your account and ask the administrator to configure Paystack.");return;}
+    const PaystackPopup=(window as any).PaystackPop;
+    if(typeof PaystackPopup!=="function"){toast.error("Paystack Checkout could not load. Refresh and try again.");return;}
+    try{new PaystackPopup().newTransaction({key:publicKey,email,amount:10000,currency:"KES",channels:["card"],metadata:{app:"Trending Now",purpose:"dating_lifetime_verification",user_id:payQ.data?.userId},onSuccess:(transaction:any)=>{
+      const reference=String(transaction?.reference||"");if(!reference){toast.error("Paystack did not return a payment reference.");return;}
+      void verifyLifetimeVerification.mutateAsync({reference}).then(async result=>{if(result.status==="success"){toast.success("KSh 100 payment verified. Your application is awaiting admin review.");await verificationQ.refetch();}else toast.info("Payment is still processing. Check again shortly.");}).catch(e=>toast.error(e instanceof Error?e.message:"Payment verification failed."));
+    },onCancel:()=>toast.info("Payment cancelled. No charge was made."),onError:(e:any)=>toast.error(e?.message||"Paystack checkout failed.")});}catch(e){toast.error(e instanceof Error?e.message:"Could not start checkout.");}
+  };
+  const startVerificationMobileMoney=async()=>{
+    try{const charge=await initializeVerificationMobileMoney.mutateAsync({phone:verificationPhone,provider:verificationProvider});setVerificationPayment({reference:charge.reference,startedAt:Date.now()});toast.info(charge.displayText||"Approve the payment prompt on your phone.");}
+    catch(e){toast.error(e instanceof Error?e.message:"Could not start mobile-money payment.");}
+  };
+  useEffect(()=>{
+    if(!verificationPayment)return;
+    let busy=false;
+    const check=async()=>{if(busy)return;busy=true;try{const result=await verifyLifetimeVerification.mutateAsync({reference:verificationPayment.reference});if(result.status==="success"){setVerificationPayment(null);toast.success("KSh 100 payment verified. Your application is awaiting admin review.");await verificationQ.refetch();}else if(result.status==="failed"){setVerificationPayment(null);toast.error("Payment was not completed.");}else if(Date.now()-verificationPayment.startedAt>180000){setVerificationPayment(null);toast.info("Payment is not confirmed yet. Check your mobile-money message before trying again.");}}catch(e){if(Date.now()-verificationPayment.startedAt>180000)setVerificationPayment(null);}finally{busy=false;}};
+    void check();const timer=window.setInterval(()=>void check(),5000);return()=>window.clearInterval(timer);
+  },[verificationPayment]);
   const startPaystackCheckout=()=>{
     const publicKey=payQ.data?.publicKey;
     const email=payQ.data?.email;
@@ -269,6 +296,15 @@ export default function Dating({initialTab="discover"}:{initialTab?:DatingTab}={
       <div className="dating-photo-grid">{photoUrls.map((url,i)=><div key={url} className={url.startsWith("blob:")?"is-uploading":""}><img src={url} alt={"Profile photo "+(i+1)}/>{url.startsWith("blob:")&&<span className="dating-photo-uploading">Uploading…</span>}<button type="button" onClick={()=>{if(url.startsWith("blob:"))URL.revokeObjectURL(url);setPhotoUrls(old=>old.filter(x=>x!==url));}} aria-label="Remove photo"><X size={14}/></button></div>)}</div>{savingPhotos&&<div className="dating-upload-progress" role="status">Saving photos securely… {photoProgress.done}/{photoProgress.total}</div>}
       <div className="dating-location-status"><button type="button" className="dating-location-button" onClick={requestLocation}><MapPin size={16}/>{locationTracking?"Location tracking enabled":location?"Refresh approximate location":"Enable live location updates"}</button><small className="dating-privacy-note">With your permission, your approximate distance refreshes as you move while Trending Now is open. Exact coordinates are private and never shown to other members. You can turn tracking off at any time.</small>{locationTracking&&<button type="button" className="dating-location-stop" onClick={()=>setLocationTracking(false)}>Pause location updates</button>}</div>
       <section className="dating-subscription-status" aria-live="polite"><div><b>Chat Premium</b><small>{active?"Your match chats are unlocked":"Subscribe to unlock one-to-one match chats"}</small></div><strong className={active?"is-active":"is-inactive"}>{active?"ACTIVE":"INACTIVE"}</strong>{subscriptionExpiry>0&&<p>{active?"Time remaining: ":"Subscription "}<b>{subscriptionCountdown}</b><br/><small>Access ends {new Date(subscriptionExpiry).toLocaleString()}</small></p>}</section>
+
+      <section className="dating-verification-card" aria-live="polite">
+        <div className="dating-verification-heading"><div><span className="dating-verification-symbol"><BadgeCheck size={23}/></span><div><b>Get Top Rank by Being Verified</b><small>A one-time KSh 100 lifetime feature. Approved profiles receive a blue verified badge and priority placement in Discover.</small></div></div><strong>KSh 100</strong></div>
+        {verificationQ.data?.isVerified?<p className="dating-verification-status approved"><BadgeCheck size={16}/> Your profile is verified for life.</p>:verificationQ.data?.status==="pending"?<p className="dating-verification-status pending">Payment verified. Your application is waiting for admin review.</p>:verificationQ.data?.status==="rejected"?<p className="dating-verification-status rejected">Your last application was not approved. Contact support before making another payment.</p>:<>
+          <div className="dating-verification-actions"><button type="button" className="dating-primary" onClick={startVerificationCardPayment} disabled={verifyLifetimeVerification.isPending}>Pay by card – KSh 100</button></div>
+          <div className="dating-verification-mobile"><label>Mobile-money number<input value={verificationPhone} onChange={e=>setVerificationPhone(e.target.value)} placeholder="0712345678" inputMode="tel"/></label><label>Provider<select value={verificationProvider} onChange={e=>setVerificationProvider(e.target.value as "mpesa"|"atl")}><option value="mpesa">M-PESA</option><option value="atl">Airtel Money</option></select></label><button type="button" className="dating-secondary" onClick={()=>void startVerificationMobileMoney()} disabled={initializeVerificationMobileMoney.isPending||!verificationPhone.trim()||!!verificationPayment}>{verificationPayment?"Waiting for payment…":initializeVerificationMobileMoney.isPending?"Sending prompt…":"Pay by mobile money"}</button></div>
+          <small className="dating-verification-note">Your payment is verified by Paystack. The badge is only activated after an administrator reviews your profile. No recurring fee.</small>
+        </>}
+      </section>
       <label className="dating-adult-confirm"><input type="checkbox" required/> I confirm I am 18 or older and agree to use this feature respectfully.</label>
       <button className="dating-primary" type="submit" disabled={saveProfile.isPending||savingPhotos}>{saveProfile.isPending?"Saving profile…":"Save dating profile"}</button>
     </form>}
