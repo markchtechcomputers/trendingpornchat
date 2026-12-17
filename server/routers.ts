@@ -237,7 +237,7 @@ export const appRouter = router({
     sendImage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
       try{
         await assertDatingMatch(input.matchId,ctx.user.id);
-        const match=/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+        const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
         if(!match)throw new TRPCError({code:"BAD_REQUEST",message:"Choose a JPG, PNG or WebP image."});
         const mime=match[1],data=Buffer.from(match[2],"base64");
         if(!data.length||data.length>5*1024*1024)throw new TRPCError({code:"BAD_REQUEST",message:"Chat photos must be 5 MB or smaller."});
