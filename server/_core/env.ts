@@ -18,6 +18,7 @@ export const ENV = {
   get isProduction() { return process.env.NODE_ENV === "production"; },
   get paystackSecretKey() { return process.env.PAYSTACK_SECRET_KEY ?? ""; },
   get datingPaymentUrl() { return process.env.DATING_PAYMENT_URL ?? "https://paystack.shop/pay/4p07am-01y"; },
+  get paystackDatingPlanCode() { return process.env.PAYSTACK_DATING_PLAN_CODE ?? ""; },
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
 };
