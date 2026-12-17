@@ -17,15 +17,46 @@ async function startServer() {
   // Paystack sends signed JSON webhooks. Register raw-body handler before express.json.
   app.post("/api/paystack/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
     const secret = ENV.paystackSecretKey;
-    if (!secret) return res.status(503).json({ error: "Payment webhook is not configured." });
+    if (!secret) return res.status(503).json({ error: "Paystack API secret is not configured." });
     const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
-    const signature = req.header("x-paystack-signature") || "";
-    const expected = createHmac("sha512", secret).update(raw).digest("hex");
-    const suppliedBuffer = Buffer.from(signature, "hex");
-    const expectedBuffer = Buffer.from(expected, "hex");
-    if (!/^[a-f0-9]{128}$/i.test(signature) || suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
-      return res.status(401).json({ error: "Invalid webhook signature." });
+    const modernSignature = req.header("paystack-signature") || "";
+    const legacySignature = req.header("x-paystack-signature") || "";
+    let signatureValid = false;
+    if (modernSignature) {
+      const webhookSecret = ENV.paystackWebhookSecret;
+      if (!webhookSecret) return res.status(503).json({ error: "Paystack webhook signing secret is not configured." });
+      let timestamp: number | null = null;
+      const signatures: string[] = [];
+      for (const part of modernSignature.split(",")) {
+        const separator = part.indexOf("=");
+        if (separator < 0) continue;
+        const key = part.slice(0, separator).trim();
+        const value = part.slice(separator + 1).trim();
+        if (key === "t") {
+          if (timestamp !== null || !/^\\d+$/.test(value)) return res.status(401).json({ error: "Invalid webhook timestamp." });
+          timestamp = Number(value);
+        } else if (key === "v1") {
+          const colon = value.indexOf(":");
+          if (colon >= 0) signatures.push(value.slice(colon + 1));
+        }
+      }
+      if (timestamp === null || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) {
+        return res.status(401).json({ error: "Expired webhook signature." });
+      }
+      const expected = createHmac("sha512", webhookSecret).update(String(timestamp) + ".").update(raw).digest();
+      signatureValid = signatures.some(value => {
+        if (!/^[a-f0-9]{128}$/.test(value)) return false;
+        const supplied = Buffer.from(value, "hex");
+        return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+      });
+    } else if (legacySignature) {
+      const expected = createHmac("sha512", secret).update(raw).digest();
+      if (/^[a-f0-9]{128}$/i.test(legacySignature)) {
+        const supplied = Buffer.from(legacySignature, "hex");
+        signatureValid = supplied.length === expected.length && timingSafeEqual(supplied, expected);
+      }
     }
+    if (!signatureValid) return res.status(401).json({ error: "Invalid webhook signature." });
     let event: any;
     try { event = JSON.parse(raw.toString("utf8")); }
     catch { return res.status(400).json({ error: "Invalid JSON payload." }); }
