@@ -691,7 +691,7 @@ export async function likeDatingProfile(from:number,to:number){
  const existing=rows[0]|| (await request<Array<{id:number}>>("tp_chat_dating_matches",{query:`select=id&user_one_id=eq.${one}&user_two_id=eq.${two}&status=eq.active&limit=1`}))[0];
  return {matched:true,matchId:existing?.id||null};
 }
-async function assertDatingMatch(matchId:number,userId:number){
+export async function assertDatingMatch(matchId:number,userId:number){
  const rows=await request<Array<{id:number;user_one_id:number;user_two_id:number;status:string}>>("tp_chat_dating_matches",{query:`select=id,user_one_id,user_two_id,status&id=eq.${matchId}&status=eq.active&limit=1`});
  const m=rows[0];if(!m||(m.user_one_id!==userId&&m.user_two_id!==userId))throw new Error("This match is unavailable.");
  const [sub,blocks]=await Promise.all([assertDatingSubscription(userId),request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(and(blocker_id.eq.${m.user_one_id},blocked_id.eq.${m.user_two_id}),and(blocker_id.eq.${m.user_two_id},blocked_id.eq.${m.user_one_id}))`})]);
@@ -710,10 +710,20 @@ export async function datingMatches(userId:number){
  ]);
  return rows.map(m=>{const id=m.user_one_id===userId?m.user_two_id:m.user_one_id;const p=profiles.find(x=>x.user_id===id);const u=users.find(x=>x.id===id);return{id:m.id,userId:id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,gender:p?.gender||"",intention:p?.intention||"",bio:p?.bio||"",photoUrls:p?.photo_urls||[],createdAt:m.created_at,chatUnlocked:sub.active};});
 }
+export async function datingChatRecipient(matchId:number,userId:number){
+ const match=await assertDatingMatch(matchId,userId);
+ return match.user_one_id===userId?match.user_two_id:match.user_one_id;
+}
+const DATING_IMAGE_PREFIX="TP_DATING_IMAGE_V1:";
 export async function datingMessages(matchId:number,userId:number){
  await assertDatingMatch(matchId,userId);
  const rows=await request<Array<{id:number;match_id:number;sender_id:number;content:string;created_at:string}>>("tp_chat_dating_messages",{query:`select=id,match_id,sender_id,content,created_at&match_id=eq.${matchId}&order=created_at.asc&limit=300`});
- return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:r.created_at}));
+ return Promise.all(rows.map(async r=>{
+  if(r.content.startsWith(DATING_IMAGE_PREFIX)){
+   try{const image=JSON.parse(r.content.slice(DATING_IMAGE_PREFIX.length)) as {storageKey:string;mime:string};const imageUrl=await storageGetSignedUrl(image.storageKey,300);return{id:r.id,senderId:r.sender_id,content:"",imageUrl,createdAt:r.created_at};}catch{return{id:r.id,senderId:r.sender_id,content:"[Photo unavailable]",createdAt:r.created_at};}
+  }
+  return{id:r.id,senderId:r.sender_id,content:r.content,createdAt:r.created_at};
+ }));
 }
 export async function sendDatingMessage(matchId:number,userId:number,content:string){
  await assertDatingMatch(matchId,userId);
