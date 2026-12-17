@@ -53,7 +53,20 @@ async function startServer() {
         console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
         return res.status(200).json({ received: true, eligible: false });
       }
-      const subscription = payment.subscription || data.subscription || {};
+      const subscriptionHint = payment.subscription || data.subscription || {};
+      const subscriptionCode = String(subscriptionHint.subscription_code || payment.subscription_code || data.subscription_code || "");
+      if (!subscriptionCode) return res.status(200).json({ received: true, eligible: false, reason: "not_a_subscription_charge" });
+      const subscriptionResponse = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(subscriptionCode), {
+        headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!subscriptionResponse.ok) throw new Error("Paystack subscription verification failed.");
+      const subscriptionResult = await subscriptionResponse.json() as { status?: boolean; data?: any };
+      const subscription = subscriptionResult.data;
+      const verifiedPlanCode = String(subscription?.plan?.plan_code || payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
+      if (!subscriptionResult.status || !["active", "non-renewing"].includes(String(subscription?.status || "")) || verifiedPlanCode !== ENV.paystackDatingPlanCode) {
+        return res.status(200).json({ received: true, eligible: false, reason: "subscription_or_plan_mismatch" });
+      }
       const result = await recordPaystackDatingCharge({
         eventKey: "charge.success:" + reference,
         eventType: "charge.success",
@@ -62,7 +75,7 @@ async function startServer() {
         amount,
         currency,
         customerCode: payment.customer?.customer_code || data.customer?.customer_code || null,
-        subscriptionCode: subscription.subscription_code || null,
+        subscriptionCode,
         planCode: payment.plan?.plan_code || data.plan?.plan_code || null,
         periodEnd: subscription.next_payment_date || null,
       });
