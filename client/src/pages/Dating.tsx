@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Heart, MapPin, MessageCircle, ShieldAlert, ShieldCheck, Upload, X, Lock, RefreshCw, UserRound, Sparkles, ImagePlus } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -68,6 +68,7 @@ export default function Dating() {
   const [message,setMessage]=useState("");
   const [mobileMoneyPhone,setMobileMoneyPhone]=useState("");
   const [mobileMoneyProvider,setMobileMoneyProvider]=useState<"mpesa"|"atl">("mpesa");
+  const [mobilePayment,setMobilePayment]=useState<{reference:string;status:"waiting"|"success"|"failed"|"expired";message:string;startedAt:number}|null>(null);
   const [uploadingChatImage,setUploadingChatImage]=useState(false);
   const [savingPhotos,setSavingPhotos]=useState(false);
   const [photoProgress,setPhotoProgress]=useState({done:0,total:0});
@@ -75,6 +76,7 @@ export default function Dating() {
   const [intentionFilter,setIntentionFilter]=useState("all");
   const payQ=trpc.dating.paymentInfo.useQuery(undefined,{refetchInterval:5000});
   const initializeMobileMoneyPayment=trpc.dating.initializeMobileMoneyPayment.useMutation();
+  const verifyMobileMoneyPayment=trpc.dating.verifyMobileMoneyPayment.useMutation();
   const profileQ=trpc.dating.profile.useQuery();
   const discoverQ=trpc.dating.discover.useQuery(location?{latitude:location.latitude,longitude:location.longitude}:{},{enabled:!!profileQ.data,refetchInterval:30000});
   const matchesQ=trpc.dating.matches.useQuery(undefined,{refetchInterval:15000});
@@ -136,12 +138,37 @@ export default function Dating() {
     if(initializeMobileMoneyPayment.isPending)return;
     try{
       const charge=await initializeMobileMoneyPayment.mutateAsync({phone:mobileMoneyPhone,provider:mobileMoneyProvider});
-      toast.info(charge.displayText+" Approve it on your phone. Access activates after confirmation.");
-      void payQ.refetch();
+      setMobilePayment({reference:charge.reference,status:"waiting",message:charge.displayText||"Approve the payment request on your phone.",startedAt:Date.now()});
     }catch(error){
       toast.error(error instanceof Error?error.message:"Could not send the mobile money prompt.");
     }
   };
+  useEffect(()=>{
+    if(!mobilePayment||mobilePayment.status!=="waiting")return;
+    let checking=false;
+    const check=async()=>{
+      if(checking)return;
+      checking=true;
+      try{
+        const result=await verifyMobileMoneyPayment.mutateAsync({reference:mobilePayment.reference});
+        if(result.status==="success"){
+          setMobilePayment(current=>current?{...current,status:"success",message:"Payment confirmed. Your dating chat access is now active."}:current);
+          await payQ.refetch();
+        }else if(result.status==="failed"){
+          setMobilePayment(current=>current?{...current,status:"failed",message:result.message||"The payment was not completed. You can try again."}:current);
+        }else if(Date.now()-mobilePayment.startedAt>=180000){
+          setMobilePayment(current=>current?{...current,status:"expired",message:"We have not received confirmation yet. Check your M-PESA messages before trying again; do not pay twice."}:current);
+        }
+      }catch(error){
+        if(Date.now()-mobilePayment.startedAt>=180000){
+          setMobilePayment(current=>current?{...current,status:"expired",message:"We could not confirm the payment yet. Check your M-PESA messages and refresh your access status before paying again."}:current);
+        }
+      }finally{checking=false;}
+    };
+    void check();
+    const timer=window.setInterval(()=>void check(),5000);
+    return()=>window.clearInterval(timer);
+  },[mobilePayment,verifyMobileMoneyPayment.mutateAsync,payQ.refetch]);
   const matches=matchesQ.data||[];
   const filteredPeople=useMemo(()=>(discoverQ.data||[]).filter(person=>(genderFilter==="all"||person.gender===genderFilter)&&(intentionFilter==="all"||person.intention===intentionFilter)),[discoverQ.data,genderFilter,intentionFilter]);
   const activeMessages=useMemo(()=>messagesQ.data||[],[messagesQ.data]);
@@ -190,6 +217,14 @@ export default function Dating() {
       <button className="dating-primary" type="submit" disabled={saveProfile.isPending||savingPhotos}>{saveProfile.isPending?"Saving profile…":"Save dating profile"}</button>
     </form>}
     {tab==="discover"&&(!myProfile?<div className="dating-empty"><Heart size={30}/><h2>Set up your dating profile</h2><p>Create a profile before discovering other members.</p><button className="dating-primary" onClick={startProfile}>Create my profile</button></div>:<><div className="dating-discover-tools"><span><b>{filteredPeople.length}</b> {filteredPeople.length===1?"profile":"profiles"} to explore</span><div className="dating-filter-row"><label>Gender <select value={genderFilter} onChange={e=>setGenderFilter(e.target.value)}><option value="all">Everyone</option>{genders.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Looking for <select value={intentionFilter} onChange={e=>setIntentionFilter(e.target.value)}><option value="all">Any intention</option>{intentions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><button onClick={requestLocation}><MapPin size={15}/> {location?"Update distance":"Show approximate distance"}</button></div><div className="dating-card-grid" aria-label="Swipe through member profiles">{filteredPeople.map(person=><DatingPersonCard key={person.userId} person={person} liking={like.isPending} onLike={()=>like.mutate({userId:person.userId})} onReport={()=>{const reason=prompt("Why are you reporting this profile? Enter: underage, harassment, fake_profile, nonconsensual or other.");if(reason&&["underage","harassment","fake_profile","nonconsensual","other"].includes(reason))report.mutate({userId:person.userId,reason:reason as any,details:""});else if(reason)toast.error("Choose one of the listed report reasons.");}} onBlock={()=>{if(confirm("Block this member? They will no longer appear in your dating discovery or matches."))block.mutate({userId:person.userId});}}/>)}</div>{discoverQ.isLoading&&<div className="dating-empty">Loading profiles…</div>}{discoverQ.isError&&<div className="dating-empty"><h2>Profiles could not load</h2><p>{discoverQ.error.message||"Please refresh and try again."}</p><button className="dating-secondary" onClick={()=>void discoverQ.refetch()}>Try again</button></div>}{!discoverQ.isLoading&&!discoverQ.isError&&filteredPeople.length===0&&(discoverQ.data||[]).length>0&&<div className="dating-empty"><Heart size={28}/><h2>No profiles match these filters</h2><p>Try showing everyone or choosing another intention.</p><button className="dating-secondary" onClick={()=>{setGenderFilter("all");setIntentionFilter("all");}}>Clear filters</button></div>}{!discoverQ.isLoading&&!discoverQ.isError&&(discoverQ.data||[]).length===0&&<div className="dating-empty"><Heart size={28}/><h2>No approved profiles are available yet</h2><p>New profiles will appear here as soon as they are active and approved.</p><button className="dating-secondary" onClick={()=>void discoverQ.refetch()}>Refresh profiles</button></div>}</>)}
+    {mobilePayment&&<div className="dating-payment-overlay" role="presentation"><section className="dating-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="dating-payment-title">
+      <button className="dating-payment-close" type="button" onClick={()=>{if(mobilePayment.status!=="waiting")setMobilePayment(null);}} aria-label="Close payment status" disabled={mobilePayment.status==="waiting"}><X size={19}/></button>
+      <div className={"dating-payment-mark "+mobilePayment.status}>{mobilePayment.status==="success"?<ShieldCheck size={30}/>:mobilePayment.status==="failed"||mobilePayment.status==="expired"?<X size={30}/>:<span className="dating-payment-spinner"/>}</div>
+      <h2 id="dating-payment-title">{mobilePayment.status==="success"?"Payment successful":mobilePayment.status==="failed"?"Payment not completed":mobilePayment.status==="expired"?"Still waiting for confirmation":"Check your phone"}</h2>
+      <p>{mobilePayment.status==="waiting"?"A "+(mobileMoneyProvider==="mpesa"?"Safaricom M-PESA":"Airtel Money")+" payment request has been sent to "+mobileMoneyPhone+". Enter your wallet PIN securely on your phone to approve KES 190.":mobilePayment.message}</p>
+      {mobilePayment.status==="waiting"&&<div className="dating-payment-steps"><b>What to do next</b><span>1. Keep your phone nearby.</span><span>2. Open the payment prompt from {mobileMoneyProvider==="mpesa"?"Safaricom":"Airtel"}.</span><span>3. Confirm KES 190 and enter your PIN on your phone.</span><small>{mobilePayment.message} · Waiting for secure confirmation…</small></div>}
+      {mobilePayment.status==="success"?<button className="dating-primary" type="button" onClick={()=>setMobilePayment(null)}>Continue to chats</button>:mobilePayment.status==="waiting"?<button className="dating-secondary" type="button" disabled={verifyMobileMoneyPayment.isPending} onClick={()=>void verifyMobileMoneyPayment.mutateAsync({reference:mobilePayment.reference}).then(result=>{if(result.status==="success"){setMobilePayment(current=>current?{...current,status:"success",message:"Payment confirmed. Your dating chat access is now active."}:current);void payQ.refetch();}else if(result.status==="failed")setMobilePayment(current=>current?{...current,status:"failed",message:result.message||"Payment was not completed."}:current);}).catch(error=>toast.error(error instanceof Error?error.message:"Could not check payment status."))}><RefreshCw size={15}/> Check payment status</button>:<><button className="dating-primary" type="button" onClick={()=>setMobilePayment(null)}>Close</button><button className="dating-secondary" type="button" onClick={()=>void payQ.refetch()}>Refresh access status</button></>}
+    </section></div>}
     {tab==="matches"&&<div className="dating-matches-layout"><div className="dating-match-list">{matches.length===0?<div className="dating-empty"><Heart size={28}/><h2>Your matches will appear here</h2><p>Like someone. If they like you back, it becomes a match.</p></div>:matches.map(m=><button className={"dating-match-row "+(selectedMatch?.id===m.id?"selected":"")} key={m.id} onClick={()=>setSelectedMatch(m)}><img src={m.photoUrls?.[0]||m.avatarUrl||"/channel-avatar.png"} alt=""/><span><b>{m.name}</b><small>{m.intention?.replaceAll("_"," ")||"Mutual match"}</small></span><Heart size={15}/></button>)}</div><section className="dating-match-chat">{!selectedMatch?<div className="dating-empty"><MessageCircle size={28}/><p>Select a match to continue.</p></div>:!active?<div className="dating-paywall"><Lock size={30}/><h2>Unlock your match chats</h2><p>Subscribe to Chat Premium for KES 190 per month to message all your mutual matches. Your subscription is checked securely by our server.</p><div className="dating-payment-method"><b>Pay by card</b><button className="dating-primary" type="button" onClick={()=>void startPaystackCheckout()} disabled={!payQ.data?.publicKey||!payQ.data?.planCode}>{"Continue with card · KES 190/month"}</button><small>International card checkout. Use the same email as your Trending Now account.</small></div><div className="dating-payment-divider"><span>OR PAY FROM YOUR PHONE</span></div><div className="dating-payment-method"><b>Kenya mobile money · KES 190</b><label>Mobile money provider<select value={mobileMoneyProvider} onChange={e=>setMobileMoneyProvider(e.target.value as "mpesa"|"atl")}><option value="mpesa">Safaricom M-PESA</option><option value="atl">Airtel Money Kenya</option></select></label><label>Phone number<input type="tel" inputMode="tel" autoComplete="tel" placeholder="07XX XXX XXX or +2547XX XXX XXX" value={mobileMoneyPhone} onChange={e=>setMobileMoneyPhone(e.target.value)} /></label><button className="dating-primary dating-mobile-money-button" type="button" onClick={()=>void startMobileMoneyPayment()} disabled={initializeMobileMoneyPayment.isPending||!mobileMoneyPhone.trim()}>{initializeMobileMoneyPayment.isPending?"Sending payment prompt…":"Send payment push · KES 190"}</button><small>We’ll send a payment prompt to your phone. Enter your mobile-money PIN to approve. Each mobile-money payment gives 30 days of access; renew manually each month.</small></div><small>Only verified successful payments unlock chat. After approving, tap refresh if your access has not updated yet.</small><button className="dating-secondary" onClick={()=>void payQ.refetch()}><RefreshCw size={14}/> Refresh payment status</button></div>:<><header className="dating-chat-header"><img src={selectedMatch.photoUrls?.[0]||selectedMatch.avatarUrl||"/channel-avatar.png"} alt=""/><div><b>{selectedMatch.name}</b><small>Mutual match</small></div><button onClick={()=>{if(confirm("Block this member and close the match?"))block.mutate({userId:selectedMatch.userId});}} title="Block member"><ShieldAlert size={16}/></button></header><div className="dating-chat-messages">{activeMessages.map(m=><div className={m.senderId===payQ.data?.userId?"mine":"theirs"} key={m.id}>{m.imageUrl?<a className="dating-chat-image-link" href={m.imageUrl} target="_blank" rel="noreferrer"><img className="dating-chat-image" src={m.imageUrl} alt="Photo shared in dating chat" loading="lazy"/></a>:m.content}<small>{new Date(m.createdAt).toLocaleString()}</small></div>)}</div><form className="dating-chat-compose" onSubmit={e=>{e.preventDefault();if(message.trim())send.mutate({matchId:selectedMatch.id,content:message.trim()});}}><label className="dating-chat-image-button" title="Send a photo"><ImagePlus size={18}/><input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploadingChatImage||sendImage.isPending} onChange={e=>{const file=e.target.files?.[0];void uploadChatImage(file);e.currentTarget.value="";}}/></label><input value={message} onChange={e=>setMessage(e.target.value)} maxLength={4000} placeholder="Write a message…"/><button type="submit" disabled={!message.trim()||send.isPending}><MessageCircle size={16}/></button></form>{uploadingChatImage&&<div className="dating-chat-upload-status">Sending photo securely…</div>}</>}</section></div>}
   </div>;
 }

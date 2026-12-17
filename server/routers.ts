@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
-import { datingSubscriptionStatus, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
+import { datingSubscriptionStatus, recordPaystackDatingCharge, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -214,6 +214,40 @@ export const appRouter = router({
         throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not send the mobile money payment prompt. Please try again." });
       }
       return { reference: result.data.reference, status: result.data.status || "pending", displayText: result.data.display_text || "Check your phone and approve the payment prompt." };
+    }),
+    verifyMobileMoneyPayment: protectedProcedure.input(z.object({ reference: z.string().trim().min(8).max(100) })).mutation(async ({ ctx, input }) => {
+      if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment verification is temporarily unavailable." });
+      const response = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(input.reference), {
+        headers: { Authorization: "Bearer " + ENV.paystackSecretKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      });
+      const result = await response.json() as { status?: boolean; message?: string; data?: any };
+      if (!response.ok || !result.status || !result.data) throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not check payment status. Try again." });
+      const payment = result.data;
+      const metadata = payment.metadata && typeof payment.metadata === "object" ? payment.metadata : {};
+      const email = String(payment.customer?.email || "").trim().toLowerCase();
+      if (metadata.purpose !== "dating_chat_mobile_money" || Number(metadata.user_id) !== ctx.user.id || Number(payment.amount) !== 19000 || String(payment.currency || "") !== "KES" || payment.channel !== "mobile_money" || email !== ctx.user.email?.trim().toLowerCase()) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "This payment does not match your account or the KES 190 dating payment." });
+      }
+      const status = String(payment.status || "").toLowerCase();
+      if (status === "success") {
+        const recorded = await recordPaystackDatingCharge({
+          eventKey: "charge.success:" + String(payment.reference || input.reference),
+          eventType: "charge.success",
+          reference: String(payment.reference || input.reference),
+          email,
+          amount: Number(payment.amount),
+          currency: String(payment.currency),
+          customerCode: payment.customer?.customer_code || null,
+          userId: ctx.user.id,
+        });
+        if (!recorded.granted && recorded.reason === "account_email_not_unique_or_found") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Your payment succeeded, but your account is still being matched. Please refresh shortly or contact support." });
+        }
+        return { status: "success" as const, accessGranted: recorded.granted };
+      }
+      if (["failed", "abandoned", "reversed"].includes(status)) return { status: "failed" as const, accessGranted: false, message: payment.gateway_response || payment.message || "Payment was not completed." };
+      return { status: "pending" as const, accessGranted: false };
     }),
     uploadPhoto: protectedProcedure.input(z.object({dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
       const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
