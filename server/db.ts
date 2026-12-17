@@ -300,12 +300,13 @@ export async function updateChannelSettings(input: { description: string; bio: s
 }
 export async function updateChannelAvatar(avatarUrl: string, updatedBy: number) {
   const current = await ensureChannelSettings();
-  await request<DbSettings[]>("tp_chat_channel_settings", {
+  const rows = await request<DbSettings[]>("tp_chat_channel_settings", {
     method: "PATCH", query: `id=eq.${current.id}`,
     body: { avatar_url: avatarUrl, updated_by: updatedBy, updated_at: new Date().toISOString() },
     prefer: "return=representation",
   });
-  return ensureChannelSettings();
+  if (!rows[0]?.avatar_url) throw new Error("The official channel picture was uploaded but could not be saved to channel settings.");
+  return toSettings(rows[0]);
 }
 
 export async function getChannelFeed(viewerId: number) {
