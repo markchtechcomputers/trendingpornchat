@@ -747,3 +747,21 @@ export async function recordPaystackDatingCharge(input:{eventKey:string;eventTyp
  await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode||null,plan_code:input.planCode||null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
  return {granted:true,reason:null,userId:user.id,expiresAt:end.toISOString()};
 }
+
+export async function recordPaystackDatingSubscription(input:{eventKey:string;email:string;customerCode?:string|null;subscriptionCode:string;planCode:string;periodEnd?:string|null}){
+ const email=input.email.trim().toLowerCase();
+ if(!email||!input.subscriptionCode||!input.planCode)return {stored:false,reason:"invalid_subscription_data" as const};
+ const users=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
+ if(users.length!==1)return {stored:false,reason:"account_email_not_unique_or_found" as const};
+ await request("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:"subscription.create"},prefer:"resolution=ignore-duplicates,return=minimal"});
+ const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${users[0].id}&limit=1`});
+ const values={user_id:users[0].id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode,plan_code:input.planCode,...(input.periodEnd?{current_period_end:input.periodEnd}:{}),status:current[0]?.status==="active"||current[0]?.status==="non_renewing"?current[0].status:"inactive",updated_at:new Date().toISOString()};
+ await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:values,prefer:"resolution=merge-duplicates,return=minimal"});
+ return {stored:true,userId:users[0].id};
+}
+export async function findDatingSubscriptionByEmail(email:string){
+ const rows=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&email=ilike.${encodeURIComponent(email.trim().toLowerCase())}&limit=2`});
+ if(rows.length!==1||!rows[0].subscription_code)return null;
+ const extra=await request<Array<{customer_code:string|null;plan_code:string|null}>>("tp_chat_dating_subscriptions",{query:`select=customer_code,plan_code&user_id=eq.${rows[0].user_id}&limit=1`});
+ return {subscriptionCode:rows[0].subscription_code,customerCode:extra[0]?.customer_code||null,planCode:extra[0]?.plan_code||null};
+}
