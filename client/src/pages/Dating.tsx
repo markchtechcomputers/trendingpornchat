@@ -62,8 +62,8 @@ export default function Dating() {
   const [cityLabel,setCityLabel]=useState("");
   const [education,setEducation]=useState("");
   const [work,setWork]=useState("");
-  const [pets,setPets]=useState("no_preference");
-  const [loveLanguage,setLoveLanguage]=useState("");
+  const [pets,setPets]=useState<"no_preference"|"have_pets"|"love_pets"|"no_pets"|"allergic">("no_preference");
+  const [loveLanguage,setLoveLanguage]=useState<""|"words"|"quality_time"|"gifts"|"acts"|"touch">("");
   const [distanceUnit,setDistanceUnit]=useState<"km"|"mi">("km");
   const [maxDistance,setMaxDistance]=useState("50");
   const [photoUrls,setPhotoUrls]=useState<string[]>([]);
