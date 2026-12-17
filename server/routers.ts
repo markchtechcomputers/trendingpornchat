@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
-import { datingSubscriptionStatus, recordPaystackDatingCharge, updateDatingLocation, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
+import { datingSubscriptionStatus, datingVerificationStatus, recordDatingVerificationPayment, listDatingVerificationApplications, reviewDatingVerification, recordPaystackDatingCharge, updateDatingLocation, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -185,6 +185,40 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
+
+    verificationStatus: protectedProcedure.query(({ctx})=>datingVerificationStatus(ctx.user.id)),
+    initializeVerificationMobileMoney: protectedProcedure.input(z.object({phone:z.string().trim().min(9).max(16),provider:z.enum(["mpesa","atl"])})).mutation(async({ctx,input})=>{
+      const email=ctx.user.email?.trim().toLowerCase();
+      if(!email)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add an email address to your account before payment."});
+      if(!ENV.paystackSecretKey)throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Paystack is not configured."});
+      const digits=input.phone.replace(/\D/g,""),national=digits.startsWith("254")?digits.slice(3):digits.startsWith("0")?digits.slice(1):digits;
+      if(!/^[17][0-9]{8}$/.test(national))throw new TRPCError({code:"BAD_REQUEST",message:"Enter a valid Kenyan mobile-money number."});
+      const response=await fetch("https://api.paystack.co/charge",{method:"POST",headers:{Authorization:"Bearer "+ENV.paystackSecretKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({email,amount:10000,currency:"KES",mobile_money:{phone:"+254"+national,provider:input.provider},metadata:{app:"Trending Now",purpose:"dating_lifetime_verification",user_id:ctx.user.id}}),signal:AbortSignal.timeout(15000)});
+      const result=await response.json() as {status?:boolean;message?:string;data?:{reference?:string;status?:string;display_text?:string}};
+      if(!response.ok||!result.status||!result.data?.reference)throw new TRPCError({code:"BAD_GATEWAY",message:result.message||"Could not start Paystack payment."});
+      return {reference:result.data.reference,status:result.data.status||"pending",displayText:result.data.display_text||"Approve the payment prompt on your phone."};
+    }),
+    verifyLifetimeVerification: protectedProcedure.input(z.object({reference:z.string().trim().min(8).max(100)})).mutation(async({ctx,input})=>{
+      if(!ENV.paystackSecretKey)throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Payment verification is unavailable."});
+      const response=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(input.reference),{headers:{Authorization:"Bearer "+ENV.paystackSecretKey,Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+      const result=await response.json() as {status?:boolean;message?:string;data?:any};
+      if(!response.ok||!result.status||!result.data)throw new TRPCError({code:"BAD_GATEWAY",message:result.message||"Could not verify payment."});
+      const p=result.data,meta=p.metadata&&typeof p.metadata==="object"?p.metadata:{},email=String(p.customer?.email||"").trim().toLowerCase();
+      if(meta.purpose!=="dating_lifetime_verification"||Number(meta.user_id)!==ctx.user.id||Number(p.amount)!==10000||String(p.currency||"")!=="KES"||email!==ctx.user.email?.trim().toLowerCase())throw new TRPCError({code:"FORBIDDEN",message:"This payment does not match the KSh 100 lifetime verification for your account."});
+      const status=String(p.status||"").toLowerCase();
+      if(status==="success"){
+        const saved=await recordDatingVerificationPayment({userId:ctx.user.id,reference:String(p.reference||input.reference),email,amount:Number(p.amount),currency:String(p.currency)});
+        if(!saved.success)throw new TRPCError({code:"CONFLICT",message:"This Paystack reference has already been used."});
+        return {status:"success" as const,applicationStatus:saved.status};
+      }
+      if(["failed","abandoned","reversed"].includes(status))return {status:"failed" as const};
+      return {status:"pending" as const};
+    }),
+    verificationApplications: adminProcedure.query(()=>listDatingVerificationApplications()),
+    reviewVerification: adminProcedure.input(z.object({userId:z.number().int().positive(),approve:z.boolean()})).mutation(async({ctx,input})=>{
+      try{return await reviewDatingVerification(input.userId,ctx.user.id,input.approve);}
+      catch(e){throw new TRPCError({code:"CONFLICT",message:e instanceof Error?e.message:"Verification review failed."});}
+    }),
     paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"USD 2.00 by card or KES 190 by mobile money / 30 days",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
     initializeMobileMoneyPayment: protectedProcedure.input(z.object({
       phone: z.string().trim().min(9).max(16),

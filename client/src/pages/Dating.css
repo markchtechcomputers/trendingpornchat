@@ -258,3 +258,20 @@
 .dating-message-reply{min-height:28px!important;padding:0 9px!important;cursor:pointer;opacity:1!important}
 .dating-message-reply:focus-visible,.dating-preferences-shortcut:focus-visible{outline:2px solid #2457d6;outline-offset:2px}
 @media(max-width:700px){.dating-discovery-preferences{padding:13px}.dating-preferences-shortcut{min-height:40px}}
+
+.dating-verified-icon{display:inline-block;vertical-align:-3px;margin-left:5px;color:#2785ed;fill:#2785ed;stroke:#fff}
+.dating-verification-card{border:1px solid var(--dating-border,#dce3ec);border-radius:16px;padding:16px;margin:18px 0;background:var(--dating-surface,#fff)}
+.dating-verification-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dating-verification-heading>div{display:flex;align-items:flex-start;gap:11px;min-width:0}
+.dating-verification-heading b{display:block;font-size:15px}
+.dating-verification-heading small,.dating-verification-note{display:block;color:var(--dating-muted,#667085);font-size:12px;line-height:1.5;margin-top:5px}
+.dating-verification-heading>strong{white-space:nowrap;color:var(--dating-accent,#2563eb)}
+.dating-verification-symbol{display:grid;place-items:center;color:#2785ed;background:#eaf3ff;border-radius:12px;width:42px;height:42px;flex:0 0 42px}
+.dating-verification-actions{margin-top:13px}
+.dating-verification-mobile{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px;align-items:end}
+.dating-verification-mobile label{display:grid;gap:5px;font-size:12px;font-weight:600}
+.dating-verification-mobile input,.dating-verification-mobile select{width:100%;min-width:0;border:1px solid var(--dating-border,#dce3ec);border-radius:9px;padding:10px;background:transparent;color:inherit}
+.dating-verification-mobile button{grid-column:1/-1}
+.dating-verification-status{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;margin:14px 0 0}
+.dating-verification-status.approved{color:#16834a}.dating-verification-status.pending{color:#a66a00}.dating-verification-status.rejected{color:#b42318}
+@media(max-width:520px){.dating-verification-mobile{grid-template-columns:1fr}.dating-verification-mobile button{grid-column:auto}}
