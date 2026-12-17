@@ -642,11 +642,18 @@ type DatingSubscriptionRow={user_id:number;email:string;status:string;current_pe
 function ageFromDob(dob:string){const d=new Date(dob+"T00:00:00Z");if(!Number.isFinite(d.getTime()))return 0;const now=new Date();let age=now.getUTCFullYear()-d.getUTCFullYear();if(now.getUTCMonth()<d.getUTCMonth()||(now.getUTCMonth()===d.getUTCMonth()&&now.getUTCDate()<d.getUTCDate()))age--;return age;}
 function kmBetween(aLat:number,aLon:number,bLat:number,bLon:number){const rad=(n:number)=>n*Math.PI/180;const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 async function assertDatingSubscription(userId:number){
- const rows=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${userId}&limit=1`});
+ const rows=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,status,current_period_end,subscription_code&user_id=eq.${userId}&limit=1`});
  const row=rows[0],valid=!!row&&["active","non_renewing"].includes(row.status)&&!!row.current_period_end&&new Date(row.current_period_end).getTime()>Date.now();
- return {active:valid,status:row?.status||"inactive",expiresAt:row?.current_period_end||null,email:row?.email||null};
+ return {active:valid,status:row?.status||"inactive",expiresAt:row?.current_period_end||null};
 }
 export async function datingSubscriptionStatus(userId:number){return assertDatingSubscription(userId);}
+export async function updateDatingLocation(userId:number,latitude:number,longitude:number){
+ if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)throw new Error("Location coordinates are invalid.");
+ const rows=await request<Array<{user_id:number}>>("tp_chat_dating_profiles",{query:`select=user_id&user_id=eq.${userId}&limit=1`});
+ if(!rows[0])throw new Error("Create your dating profile before updating location.");
+ await request("tp_chat_dating_profiles",{method:"PATCH",query:`user_id=eq.${userId}`,body:{latitude,longitude,updated_at:new Date().toISOString()},prefer:"return=minimal"});
+ return {success:true,updatedAt:new Date().toISOString()};
+}
 export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;gender:string;interestedIn:string[];intention:string;bio:string;cityLabel:string;latitude?:number|null;longitude?:number|null;photoUrls:string[]}){
  if(ageFromDob(input.dateOfBirth)<18)throw new Error("Dating is only available to adults aged 18 and over.");
  if(input.photoUrls.length>5)throw new Error("You can add up to five profile photos.");
