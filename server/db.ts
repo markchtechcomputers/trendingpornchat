@@ -638,7 +638,7 @@ export async function communityCallSignals(userId:number,afterId:number){
 
 /* Dating & Hookup: all access is server-side and private coordinates never leave this module. */
 type DatingProfileRow={user_id:number;date_of_birth:string;gender:string;interested_in:string[];intention:string;bio:string;city_label:string;latitude:number|null;longitude:number|null;photo_urls:string[];is_active:boolean;is_moderated:boolean;accepted_adult_terms_at:string};
-type DatingSubscriptionRow={user_id:number;email:string;status:string;current_period_end:string|null;subscription_code:string|null};
+type DatingSubscriptionRow={user_id:number;email:string;status:string;current_period_end:string|null;subscription_code:string|null;plan_code?:string|null};
 function ageFromDob(dob:string){const d=new Date(dob+"T00:00:00Z");if(!Number.isFinite(d.getTime()))return 0;const now=new Date();let age=now.getUTCFullYear()-d.getUTCFullYear();if(now.getUTCMonth()<d.getUTCMonth()||(now.getUTCMonth()===d.getUTCMonth()&&now.getUTCDate()<d.getUTCDate()))age--;return age;}
 function kmBetween(aLat:number,aLon:number,bLat:number,bLon:number){const rad=(n:number)=>n*Math.PI/180;const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 async function assertDatingSubscription(userId:number){
@@ -760,7 +760,7 @@ export async function recordPaystackDatingCharge(input:{eventKey:string;eventTyp
  const inserted=await request<Array<{id:number}>>("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:input.eventType},prefer:"resolution=ignore-duplicates,return=representation"});
  if(!inserted.length)return {granted:false,reason:"duplicate_event" as const};
  const now=Date.now(),periodEnd=input.periodEnd&&Number.isFinite(Date.parse(input.periodEnd))?new Date(input.periodEnd):new Date(now+30*24*60*60*1000);
- const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${user.id}&limit=1`});
+ const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code,plan_code&user_id=eq.${user.id}&limit=1`});
  const previousEnd=current[0]?.current_period_end?new Date(current[0].current_period_end):null;
  const end=previousEnd&&previousEnd.getTime()>periodEnd.getTime()?previousEnd:periodEnd;
  await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode??current[0]?.subscription_code??null,plan_code:input.planCode??current[0]?.plan_code??null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
