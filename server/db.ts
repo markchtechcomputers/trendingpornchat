@@ -634,3 +634,118 @@ export async function communityCallSignals(userId:number,afterId:number){
  const recent=new Date(Date.now()-10*60*1000).toISOString();
  return request<SignalRow[]>("tp_chat_call_signals",{query:`select=id,call_id,sender_id,recipient_id,signal_type,payload,created_at&recipient_id=eq.${userId}&id=gt.${afterId}&created_at=gte.${encodeURIComponent(recent)}&order=id.asc&limit=100`});
 }
+
+
+/* Dating & Hookup: all access is server-side and private coordinates never leave this module. */
+type DatingProfileRow={user_id:number;date_of_birth:string;gender:string;interested_in:string[];intention:string;bio:string;city_label:string;latitude:number|null;longitude:number|null;photo_urls:string[];is_active:boolean;is_moderated:boolean;accepted_adult_terms_at:string};
+type DatingSubscriptionRow={user_id:number;email:string;status:string;current_period_end:string|null;subscription_code:string|null};
+function ageFromDob(dob:string){const d=new Date(dob+"T00:00:00Z");if(!Number.isFinite(d.getTime()))return 0;const now=new Date();let age=now.getUTCFullYear()-d.getUTCFullYear();if(now.getUTCMonth()<d.getUTCMonth()||(now.getUTCMonth()===d.getUTCMonth()&&now.getUTCDate()<d.getUTCDate()))age--;return age;}
+function kmBetween(aLat:number,aLon:number,bLat:number,bLon:number){const rad=(n:number)=>n*Math.PI/180;const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+async function assertDatingSubscription(userId:number){
+ const rows=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${userId}&limit=1`});
+ const row=rows[0],valid=!!row&&["active","non_renewing"].includes(row.status)&&!!row.current_period_end&&new Date(row.current_period_end).getTime()>Date.now();
+ return {active:valid,status:row?.status||"inactive",expiresAt:row?.current_period_end||null,email:row?.email||null};
+}
+export async function datingSubscriptionStatus(userId:number){return assertDatingSubscription(userId);}
+export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;gender:string;interestedIn:string[];intention:string;bio:string;cityLabel:string;latitude?:number|null;longitude?:number|null;photoUrls:string[]}){
+ if(ageFromDob(input.dateOfBirth)<18)throw new Error("Dating is only available to adults aged 18 and over.");
+ if(input.photoUrls.length>5)throw new Error("You can add up to five profile photos.");
+ if((input.latitude==null)!==(input.longitude==null))throw new Error("Location coordinates are incomplete.");
+ const user=await request<DbUser[]>("tp_chat_users",{query:`select=id&id=eq.${userId}&limit=1`});if(!user[0])throw new Error("Account not found.");
+ const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+ await request("tp_chat_dating_profiles",{method:"POST",query:"on_conflict=user_id",body:values,prefer:"resolution=merge-duplicates,return=minimal"});
+ return {success:true};
+}
+export async function myDatingProfile(userId:number){
+ const rows=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,photo_urls,is_active,is_moderated&user_id=eq.${userId}&limit=1`});
+ const p=rows[0];return p?{userId:p.user_id,dateOfBirth:p.date_of_birth,gender:p.gender,interestedIn:p.interested_in,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,isActive:p.is_active,isModerated:p.is_moderated}:null;
+}
+export async function discoverDatingProfiles(userId:number,location?:{latitude:number;longitude:number}){
+ const mine=(await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,interested_in,latitude,longitude&user_id=eq.${userId}&limit=1`}))[0];
+ if(!mine)throw new Error("Create your dating profile before exploring people.");
+ const [profiles,blocks,likes,matches]=await Promise.all([
+  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=300"}),
+  request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(blocker_id.eq.${userId},blocked_id.eq.${userId})`}),
+  request<Array<{to_user_id:number}>>("tp_chat_dating_likes",{query:`select=to_user_id&from_user_id=eq.${userId}`}),
+  request<Array<{user_one_id:number;user_two_id:number}>>("tp_chat_dating_matches",{query:`select=user_one_id,user_two_id&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})`}),
+ ]);
+ const blocked=new Set(blocks.flatMap(b=>[b.blocker_id,b.blocked_id]));const liked=new Set(likes.map(x=>x.to_user_id));const matched=new Set(matches.map(m=>m.user_one_id===userId?m.user_two_id:m.user_one_id));
+ const viewerLat=location?.latitude??mine.latitude,viewerLon=location?.longitude??mine.longitude;
+ return profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&p.interested_in.includes(mine.gender)&&mine.interested_in.includes(p.gender)&&ageFromDob((p as any).date_of_birth||"2000-01-01")>=18)
+ .map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;return{userId:p.user_id,name:"Member",gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
+ .slice(0,100);
+}
+export async function likeDatingProfile(from:number,to:number){
+ if(from===to)throw new Error("You cannot like your own profile.");
+ const sub=await assertDatingSubscription(from);if(!sub.active)throw new Error("An active Chat Premium subscription is required to use Dating.");
+ const [target,blocks]=await Promise.all([
+  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,is_active,is_moderated&user_id=eq.${to}&limit=1`}),
+  request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(and(blocker_id.eq.${from},blocked_id.eq.${to}),and(blocker_id.eq.${to},blocked_id.eq.${from}))`})
+ ]);
+ if(!target[0]?.is_active||!target[0]?.is_moderated||blocks.length)throw new Error("This profile is not available.");
+ await request("tp_chat_dating_likes",{method:"POST",query:"on_conflict=from_user_id,to_user_id",body:{from_user_id:from,to_user_id:to},prefer:"resolution=ignore-duplicates,return=minimal"});
+ const reciprocal=await request<Array<{id:number}>>("tp_chat_dating_likes",{query:`select=id&from_user_id=eq.${to}&to_user_id=eq.${from}&limit=1`});
+ if(!reciprocal.length)return {matched:false};
+ const one=Math.min(from,to),two=Math.max(from,to);
+ const rows=await request<Array<{id:number}>>("tp_chat_dating_matches",{method:"POST",query:"on_conflict=user_one_id,user_two_id",body:{user_one_id:one,user_two_id:two,status:"active"},prefer:"resolution=ignore-duplicates,return=representation"});
+ const existing=rows[0]|| (await request<Array<{id:number}>>("tp_chat_dating_matches",{query:`select=id&user_one_id=eq.${one}&user_two_id=eq.${two}&status=eq.active&limit=1`}))[0];
+ return {matched:true,matchId:existing?.id||null};
+}
+async function assertDatingMatch(matchId:number,userId:number){
+ const rows=await request<Array<{id:number;user_one_id:number;user_two_id:number;status:string}>>("tp_chat_dating_matches",{query:`select=id,user_one_id,user_two_id,status&id=eq.${matchId}&status=eq.active&limit=1`});
+ const m=rows[0];if(!m||(m.user_one_id!==userId&&m.user_two_id!==userId))throw new Error("This match is unavailable.");
+ const [sub,blocks]=await Promise.all([assertDatingSubscription(userId),request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(and(blocker_id.eq.${m.user_one_id},blocked_id.eq.${m.user_two_id}),and(blocker_id.eq.${m.user_two_id},blocked_id.eq.${m.user_one_id}))`})]);
+ if(!sub.active)throw new Error("Your Chat Premium subscription is inactive. Renew to use Dating chat.");
+ if(blocks.length)throw new Error("This match is no longer available.");
+ return m;
+}
+export async function datingMatches(userId:number){
+ const rows=await request<Array<{id:number;user_one_id:number;user_two_id:number;created_at:string;status:string}>>("tp_chat_dating_matches",{query:`select=id,user_one_id,user_two_id,created_at,status&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})&order=created_at.desc&limit=100`});
+ if(!rows.length)return [];
+ const ids=rows.map(r=>r.user_one_id===userId?r.user_two_id:r.user_one_id);
+ const [profiles,users,sub]=await Promise.all([
+  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,intention,bio,city_label,photo_urls&user_id=${filterIn(ids)}`}),
+  request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}),
+  assertDatingSubscription(userId)
+ ]);
+ return rows.map(m=>{const id=m.user_one_id===userId?m.user_two_id:m.user_one_id;const p=profiles.find(x=>x.user_id===id);const u=users.find(x=>x.id===id);return{id:m.id,userId:id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,gender:p?.gender||"",intention:p?.intention||"",bio:p?.bio||"",photoUrls:p?.photo_urls||[],createdAt:m.created_at,chatUnlocked:sub.active};});
+}
+export async function datingMessages(matchId:number,userId:number){
+ await assertDatingMatch(matchId,userId);
+ const rows=await request<Array<{id:number;match_id:number;sender_id:number;content:string;created_at:string}>>("tp_chat_dating_messages",{query:`select=id,match_id,sender_id,content,created_at&match_id=eq.${matchId}&order=created_at.asc&limit=300`});
+ return rows.map(r=>({id:r.id,senderId:r.sender_id,content:r.content,createdAt:r.created_at}));
+}
+export async function sendDatingMessage(matchId:number,userId:number,content:string){
+ await assertDatingMatch(matchId,userId);
+ await request("tp_chat_dating_messages",{method:"POST",body:{match_id:matchId,sender_id:userId,content:content.trim()},prefer:"return=minimal"});
+ return {success:true};
+}
+export async function blockDatingUser(blocker:number,blocked:number){
+ if(blocker===blocked)throw new Error("You cannot block yourself.");
+ await request("tp_chat_dating_blocks",{method:"POST",query:"on_conflict=blocker_id,blocked_id",body:{blocker_id:blocker,blocked_id:blocked},prefer:"resolution=ignore-duplicates,return=minimal"});
+ const one=Math.min(blocker,blocked),two=Math.max(blocker,blocked);
+ await request("tp_chat_dating_matches",{method:"PATCH",query:`user_one_id=eq.${one}&user_two_id=eq.${two}`,body:{status:"blocked"},prefer:"return=minimal"});
+ return {success:true};
+}
+export async function reportDatingUser(reporter:number,reported:number,reason:string,details:string){
+ if(reporter===reported)throw new Error("You cannot report yourself.");
+ await request("tp_chat_dating_reports",{method:"POST",body:{reporter_id:reporter,reported_user_id:reported,reason,details},prefer:"return=minimal"});
+ return {success:true};
+}
+export async function recordPaystackDatingCharge(input:{eventKey:string;eventType:string;reference:string;email:string;amount:number;currency:string;customerCode?:string|null;subscriptionCode?:string|null;planCode?:string|null;periodEnd?:string|null}){
+ const email=input.email.trim().toLowerCase();
+ if(input.amount!==19000||input.currency!=="KES"||!email||!input.reference)return {granted:false,reason:"payment_mismatch" as const};
+ const users=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&id=eq.${encodeURIComponent("")}&limit=0`}).catch(()=>[]);
+ const matching=users.length?users:await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
+ if(matching.length!==1)return {granted:false,reason:"account_email_not_unique_or_found" as const};
+ const user=matching[0];
+ await request("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:input.eventType},prefer:"resolution=ignore-duplicates,return=minimal"});
+ const existing=await request<Array<{event_key:string}>>("tp_chat_dating_paystack_events",{query:`select=event_key&event_key=eq.${encodeURIComponent(input.eventKey)}&limit=1`});
+ if(!existing.length)return {granted:false,reason:"event_not_recorded" as const};
+ const now=Date.now(),periodEnd=input.periodEnd&&Number.isFinite(Date.parse(input.periodEnd))?new Date(input.periodEnd):new Date(now+30*24*60*60*1000);
+ const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${user.id}&limit=1`});
+ const previousEnd=current[0]?.current_period_end?new Date(current[0].current_period_end):null;
+ const end=previousEnd&&previousEnd.getTime()>periodEnd.getTime()?previousEnd:periodEnd;
+ await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode||null,plan_code:input.planCode||null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
+ return {granted:true,userId:user.id,expiresAt:end.toISOString()};
+}
