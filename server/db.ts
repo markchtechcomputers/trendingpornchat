@@ -764,7 +764,9 @@ export async function reportDatingUser(reporter:number,reported:number,reason:st
 }
 export async function recordPaystackDatingCharge(input:{eventKey:string;eventType:string;reference:string;email:string;amount:number;currency:string;customerCode?:string|null;subscriptionCode?:string|null;planCode?:string|null;periodEnd?:string|null;userId?:number|null}){
  const email=input.email.trim().toLowerCase();
- if(input.amount!==19000||input.currency!=="KES"||!email||!input.reference)return {granted:false,reason:"payment_mismatch" as const};
+ const validKes=input.amount===19000&&input.currency==="KES";
+ const validUsd=input.amount===200&&input.currency==="USD";
+ if((!validKes&&!validUsd)||!email||!input.reference)return {granted:false,reason:"payment_mismatch" as const};
  const matching=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
  if(matching.length!==1||(input.userId!=null&&matching[0].id!==input.userId))return {granted:false,reason:"account_email_not_unique_or_found" as const};
  const user=matching[0];

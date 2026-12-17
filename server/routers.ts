@@ -185,7 +185,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
-    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"USD 2.00 by card or KES 190 by mobile money / 30 days",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
     initializeMobileMoneyPayment: protectedProcedure.input(z.object({
       phone: z.string().trim().min(9).max(16),
       provider: z.enum(["mpesa", "atl"]),
@@ -219,6 +219,28 @@ export const appRouter = router({
         throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not send the mobile money payment prompt. Please try again." });
       }
       return { reference: result.data.reference, status: result.data.status || "pending", displayText: result.data.display_text || "Check your phone and approve the payment prompt." };
+    }),
+    verifyCardPayment: protectedProcedure.input(z.object({ reference: z.string().trim().min(8).max(100) })).mutation(async ({ ctx, input }) => {
+      if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment verification is temporarily unavailable." });
+      const response = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(input.reference), { headers: { Authorization: "Bearer " + ENV.paystackSecretKey, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const result = await response.json() as { status?: boolean; message?: string; data?: any };
+      if (!response.ok || !result.status || !result.data) throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not verify card payment." });
+      const payment = result.data, metadata = payment.metadata && typeof payment.metadata === "object" ? payment.metadata : {};
+      const email = String(payment.customer?.email || "").trim().toLowerCase();
+      if (metadata.purpose !== "dating_chat_card_subscription" || Number(metadata.user_id) !== ctx.user.id || Number(payment.amount) !== 200 || String(payment.currency || "") !== "USD" || payment.channel === "mobile_money" || email !== ctx.user.email?.trim().toLowerCase()) throw new TRPCError({ code: "FORBIDDEN", message: "This transaction does not match the $2.00 USD card subscription for your account." });
+      const status = String(payment.status || "").toLowerCase();
+      if (status === "success") {
+        const recorded = await recordPaystackDatingCharge({ eventKey: "charge.success:" + String(payment.reference || input.reference), eventType: "charge.success", reference: String(payment.reference || input.reference), email, amount: Number(payment.amount), currency: String(payment.currency), customerCode: payment.customer?.customer_code || null, userId: ctx.user.id });
+        if (!recorded.granted && recorded.reason === "duplicate_event") {
+          const existing = await datingSubscriptionStatus(ctx.user.id);
+          if (existing.active) return { status: "success" as const, accessGranted: true };
+          return { status: "pending" as const, accessGranted: false };
+        }
+        if (!recorded.granted) throw new TRPCError({ code: "PRECONDITION_FAILED", message: recorded.reason === "account_email_not_unique_or_found" ? "Payment succeeded, but your account could not be matched. Contact support." : "This payment could not activate your subscription. Contact support." });
+        return { status: "success" as const, accessGranted: true };
+      }
+      if (["failed", "abandoned", "reversed"].includes(status)) return { status: "failed" as const, accessGranted: false, message: payment.gateway_response || payment.message || "Payment was not completed." };
+      return { status: "pending" as const, accessGranted: false };
     }),
     verifyMobileMoneyPayment: protectedProcedure.input(z.object({ reference: z.string().trim().min(8).max(100) })).mutation(async ({ ctx, input }) => {
       if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment verification is temporarily unavailable." });
@@ -300,7 +322,12 @@ export const appRouter = router({
     like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
       try{
         const result=await likeDatingProfile(ctx.user.id,input.userId);
-        if(result.matched)await sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId},undefined,[input.userId]);
+        if(result.matched){
+          await Promise.all([
+            sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId+"-recipient"},undefined,[input.userId]),
+            sendPushSafely({title:"It's a match!",body:"You have a new mutual match. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId+"-you"},undefined,[ctx.user.id]),
+          ]);
+        }
         return result;
       }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
     }),
