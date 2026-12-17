@@ -185,7 +185,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
-    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey.trim(),planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"USD 2.00 by card or KES 190 by mobile money / 30 days",configuration:{publicKeyConfigured:Boolean(ENV.paystackPublicKey.trim()),planCodeConfigured:Boolean(ENV.paystackDatingPlanCode),accountEmailConfigured:Boolean(ctx.user.email?.trim())}})),
     initializeMobileMoneyPayment: protectedProcedure.input(z.object({
       phone: z.string().trim().min(9).max(16),
       provider: z.enum(["mpesa", "atl"]),
@@ -231,6 +231,11 @@ export const appRouter = router({
       const status = String(payment.status || "").toLowerCase();
       if (status === "success") {
         const recorded = await recordPaystackDatingCharge({ eventKey: "charge.success:" + String(payment.reference || input.reference), eventType: "charge.success", reference: String(payment.reference || input.reference), email, amount: Number(payment.amount), currency: String(payment.currency), customerCode: payment.customer?.customer_code || null, userId: ctx.user.id });
+        if (!recorded.granted && recorded.reason === "duplicate_event") {
+          const existing = await datingSubscriptionStatus(ctx.user.id);
+          if (existing.active) return { status: "success" as const, accessGranted: true };
+          return { status: "pending" as const, accessGranted: false };
+        }
         if (!recorded.granted) throw new TRPCError({ code: "PRECONDITION_FAILED", message: recorded.reason === "account_email_not_unique_or_found" ? "Payment succeeded, but your account could not be matched. Contact support." : "This payment could not activate your subscription. Contact support." });
         return { status: "success" as const, accessGranted: true };
       }
