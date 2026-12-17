@@ -716,11 +716,11 @@ export async function datingMatches(userId:number){
  if(!rows.length)return [];
  const ids=rows.map(r=>r.user_one_id===userId?r.user_two_id:r.user_one_id);
  const [profiles,users,sub]=await Promise.all([
-  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,intention,bio,city_label,photo_urls&user_id=${filterIn(ids)}`}),
+  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,intention,bio,city_label,photo_urls,is_verified&user_id=${filterIn(ids)}`}),
   request<DbUser[]>("tp_chat_users",{query:`select=id,name,avatar_url&id=${filterIn(ids)}`}),
   assertDatingSubscription(userId)
  ]);
- return rows.map(m=>{const id=m.user_one_id===userId?m.user_two_id:m.user_one_id;const p=profiles.find(x=>x.user_id===id);const u=users.find(x=>x.id===id);return{id:m.id,userId:id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,gender:p?.gender||"",intention:p?.intention||"",bio:p?.bio||"",photoUrls:p?.photo_urls||[],createdAt:m.created_at,chatUnlocked:sub.active};});
+ return rows.map(m=>{const id=m.user_one_id===userId?m.user_two_id:m.user_one_id;const p=profiles.find(x=>x.user_id===id);const u=users.find(x=>x.id===id);return{id:m.id,userId:id,name:u?.name||"Member",avatarUrl:u?.avatar_url||null,gender:p?.gender||"",intention:p?.intention||"",bio:p?.bio||"",photoUrls:p?.photo_urls||[],isVerified:!!p?.is_verified,createdAt:m.created_at,chatUnlocked:sub.active};});
 }
 export async function datingChatRecipient(matchId:number,userId:number){
  const match=await assertDatingMatch(matchId,userId);
