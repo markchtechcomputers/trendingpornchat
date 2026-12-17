@@ -215,3 +215,18 @@
 .dating-match-placeholder h2{margin:0 0 6px;color:var(--foreground,#172033);font-size:18px}
 .dating-match-placeholder p{max-width:280px;margin:0;color:var(--muted-foreground,#667085);font-size:13px;line-height:1.6}
 @media(max-width:700px){.dating-match-placeholder{min-height:220px;padding:22px 16px}.dating-matches-layout{overflow:visible}.dating-match-chat{min-width:0}.dating-paywall{padding:20px 14px}.dating-payment-method{min-width:0}.dating-payment-method small{font-size:10px}}
+
+
+/* Subscription expiry and live location controls */
+.dating-subscription-status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 16px;border:1px solid var(--border,#dfe4ed);border-radius:13px;background:var(--card,#fff);color:var(--foreground,#172033)}
+.dating-subscription-status>div{display:grid;gap:3px}
+.dating-subscription-status>div b{font-size:13px}
+.dating-subscription-status small{font-size:11px;color:var(--muted-foreground,#64748b)}
+.dating-subscription-status>strong{font-size:10px;letter-spacing:.06em;padding:6px 9px;border-radius:20px}
+.dating-subscription-status .is-active{background:#e7f8ee;color:#087c48}
+.dating-subscription-status .is-inactive{background:#fff1ed;color:#b54735}
+.dating-subscription-status>p{grid-column:1/-1;margin:3px 0 0;font-size:13px;color:var(--foreground,#172033);line-height:1.5}
+.dating-subscription-inline{margin:0 0 12px}
+.dating-location-status{display:grid;justify-items:start;gap:7px}
+.dating-location-stop{border:0;background:transparent;color:var(--muted-foreground,#64748b);font-size:11px;text-decoration:underline;cursor:pointer;padding:3px 0}
+@media(max-width:520px){.dating-subscription-status{padding:12px}.dating-subscription-status>p{font-size:12px}}
