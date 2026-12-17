@@ -276,7 +276,7 @@ export const appRouter = router({
       dateOfBirth:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       gender:z.enum(["woman","man","nonbinary","other"]),
       interestedIn:z.array(z.enum(["woman","man","nonbinary","other"])).min(1).max(4),
-      intention:z.enum(["friendship","casual_dating","serious_relationship","hookup","sugar_dating"]),
+      intention:z.enum(["friendship","casual_dating","serious_relationship","hookup","sugar_dating","sugar_mummy"]),
       bio:z.string().trim().max(600).default(""),
       cityLabel:z.string().trim().max(100).default(""),
       education:z.string().trim().max(100).default(""),
