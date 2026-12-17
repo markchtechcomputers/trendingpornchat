@@ -2804,6 +2804,7 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .shared-link-preview>img{width:100%;max-height:260px;object-fit:cover}
 @media(max-width:680px){.shared-link-preview-list{max-width:100%}.shared-link-preview>video{max-height:240px}}
 
+.cm-side nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cm-mobile-tab-content{display:none}
 .cm-mobile-tab-content header{padding:22px 20px 12px}
 .cm-mobile-tab-content header h2{margin:0 0 5px;color:var(--cm-ink);font:750 20px Manrope,sans-serif}
@@ -2816,4 +2817,4 @@ html.dark[data-background-theme] .cm-compose{background:#192923!important}
 .cm-mobile-list-row>button{min-width:36px;height:34px;display:grid;place-items:center;border:0;border-radius:9px;background:#eaf8f3;color:#168c70;padding:0 10px;font-size:11px;font-weight:700}
 .cm-mobile-list-empty{padding:20px;color:var(--cm-muted);font-size:12px}
 .cm-mobile-search{display:block;width:calc(100% - 36px);height:44px;margin:6px 18px 12px;padding:0 13px;border:1px solid var(--cm-line);border-radius:11px;background:#fff;color:var(--cm-ink);font:inherit;font-size:13px}
-@media(max-width:680px){.cm-mobile-tab-content{display:block;min-height:calc(100dvh - 58px);overflow:auto;background:var(--cm-soft)}}
+@media(max-width:680px){.cm-mobile-tab-content{display:block;min-height:calc(100dvh - 58px);overflow:auto;background:var(--cm-soft)}.cm-mobile-tab-content + .cm-welcome{display:none}}
