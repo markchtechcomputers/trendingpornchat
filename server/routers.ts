@@ -48,9 +48,9 @@ export const appRouter = router({
   }),
   push: router({
     publicKey: publicProcedure.query(() => ({ publicKey: ENV.pushVapidPublicKey })),
-    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048).refine((value) => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } }, "Push endpoint must be a valid HTTPS URL."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
+    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.").refine((value) => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } }, "Push endpoint must be a valid HTTPS URL."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
       .mutation(({ ctx, input }) => savePushSubscription(ctx.user.id, input.subscription)),
-    unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().url().max(2048) }))
+    unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.") }))
       .mutation(({ ctx, input }) => deletePushSubscription(ctx.user.id, input.endpoint)),
   }),
   channel: router({
@@ -183,7 +183,7 @@ export const appRouter = router({
     paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
     profile: protectedProcedure.query(({ctx})=>myDatingProfile(ctx.user.id)),
     saveProfile: protectedProcedure.input(z.object({
-      dateOfBirth:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+      dateOfBirth:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       gender:z.enum(["woman","man","nonbinary","other"]),
       interestedIn:z.array(z.enum(["woman","man","nonbinary","other"])).min(1).max(4),
       intention:z.enum(["friendship","casual_dating","serious_relationship","hookup","sugar_dating"]),
@@ -191,7 +191,7 @@ export const appRouter = router({
       cityLabel:z.string().trim().max(100).default(""),
       latitude:z.number().min(-90).max(90).nullable().optional(),
       longitude:z.number().min(-180).max(180).nullable().optional(),
-      photoUrls:z.array(z.string().url().max(2048)).max(5),
+      photoUrls:z.array(z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.")).max(5),
       confirmAdult:z.literal(true)
     })).mutation(async({ctx,input})=>{
       try{return await saveDatingProfile(ctx.user.id,{...input});}
