@@ -715,12 +715,21 @@ export async function datingChatRecipient(matchId:number,userId:number){
  return match.user_one_id===userId?match.user_two_id:match.user_one_id;
 }
 const DATING_IMAGE_PREFIX="TP_DATING_IMAGE_V1:";
+const datingSignedImageUrlCache=new Map<string,{url:string;expiresAt:number}>();
+async function getDatingSignedImageUrl(storageKey:string){
+ const cached=datingSignedImageUrlCache.get(storageKey);
+ if(cached&&cached.expiresAt>Date.now()+30000)return cached.url;
+ const url=await storageGetSignedUrl(storageKey,300);
+ datingSignedImageUrlCache.set(storageKey,{url,expiresAt:Date.now()+270000});
+ if(datingSignedImageUrlCache.size>1000){for(const [key,value] of datingSignedImageUrlCache){if(value.expiresAt<=Date.now())datingSignedImageUrlCache.delete(key);}}
+ return url;
+}
 export async function datingMessages(matchId:number,userId:number){
  await assertDatingMatch(matchId,userId);
  const rows=await request<Array<{id:number;match_id:number;sender_id:number;content:string;created_at:string}>>("tp_chat_dating_messages",{query:`select=id,match_id,sender_id,content,created_at&match_id=eq.${matchId}&order=created_at.asc&limit=300`});
  return Promise.all(rows.map(async r=>{
   if(r.content.startsWith(DATING_IMAGE_PREFIX)){
-   try{const image=JSON.parse(r.content.slice(DATING_IMAGE_PREFIX.length)) as {storageKey:string;mime:string};const imageUrl=await storageGetSignedUrl(image.storageKey,300);return{id:r.id,senderId:r.sender_id,content:"",imageUrl,createdAt:r.created_at};}catch{return{id:r.id,senderId:r.sender_id,content:"[Photo unavailable]",imageUrl:undefined,createdAt:r.created_at};}
+   try{const image=JSON.parse(r.content.slice(DATING_IMAGE_PREFIX.length)) as {storageKey:string;mime:string};const imageUrl=await getDatingSignedImageUrl(image.storageKey);return{id:r.id,senderId:r.sender_id,content:"",imageUrl,createdAt:r.created_at};}catch{return{id:r.id,senderId:r.sender_id,content:"[Photo unavailable]",imageUrl:undefined,createdAt:r.created_at};}
   }
   return{id:r.id,senderId:r.sender_id,content:r.content,imageUrl:undefined,createdAt:r.created_at};
  }));
