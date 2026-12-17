@@ -647,6 +647,13 @@ async function assertDatingSubscription(userId:number){
  return {active:valid,status:row?.status||"inactive",expiresAt:row?.current_period_end||null,email:row?.email||null};
 }
 export async function datingSubscriptionStatus(userId:number){return assertDatingSubscription(userId);}
+export async function updateDatingLocation(userId:number,latitude:number,longitude:number){
+ if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)throw new Error("Location coordinates are invalid.");
+ const rows=await request<Array<{user_id:number}>>("tp_chat_dating_profiles",{query:`select=user_id&user_id=eq.${userId}&limit=1`});
+ if(!rows[0])throw new Error("Create your dating profile before updating location.");
+ await request("tp_chat_dating_profiles",{method:"PATCH",query:`user_id=eq.${userId}`,body:{latitude,longitude,updated_at:new Date().toISOString()},prefer:"return=minimal"});
+ return {success:true,updatedAt:new Date().toISOString()};
+}
 export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;gender:string;interestedIn:string[];intention:string;bio:string;cityLabel:string;latitude?:number|null;longitude?:number|null;photoUrls:string[]}){
  if(ageFromDob(input.dateOfBirth)<18)throw new Error("Dating is only available to adults aged 18 and over.");
  if(input.photoUrls.length>5)throw new Error("You can add up to five profile photos.");
