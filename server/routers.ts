@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
-import { datingSubscriptionStatus, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, blockDatingUser, reportDatingUser } from "./db";
+import { datingSubscriptionStatus, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, assertDatingMatch, datingChatRecipient, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -215,8 +215,11 @@ export const appRouter = router({
       catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Profiles could not be loaded"});}
     }),
     like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
-      try{return await likeDatingProfile(ctx.user.id,input.userId);}
-      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
+      try{
+        const result=await likeDatingProfile(ctx.user.id,input.userId);
+        if(result.matched)await sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/dating",tag:"dating-match-"+result.matchId},undefined,[input.userId]);
+        return result;
+      }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
     }),
     matches: protectedProcedure.query(({ctx})=>datingMatches(ctx.user.id)),
     messages: protectedProcedure.input(z.object({matchId:z.number().int().positive()})).query(async({ctx,input})=>{
@@ -224,8 +227,29 @@ export const appRouter = router({
       catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
     }),
     sendMessage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{
-      try{return await sendDatingMessage(input.matchId,ctx.user.id,input.content);}
-      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+      try{
+        const recipientId=await datingChatRecipient(input.matchId,ctx.user.id);
+        const result=await sendDatingMessage(input.matchId,ctx.user.id,input.content);
+        await sendPushSafely({title:"New dating message from "+(ctx.user.name||"Someone"),body:input.content.slice(0,110)||"You received a new message.",url:"/dating",tag:"dating-message-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
+        return result;
+      }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+    }),
+    sendImage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
+      try{
+        await assertDatingMatch(input.matchId,ctx.user.id);
+        const match=/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+        if(!match)throw new TRPCError({code:"BAD_REQUEST",message:"Choose a JPG, PNG or WebP image."});
+        const mime=match[1],data=Buffer.from(match[2],"base64");
+        if(!data.length||data.length>5*1024*1024)throw new TRPCError({code:"BAD_REQUEST",message:"Chat photos must be 5 MB or smaller."});
+        const valid=(mime==="image/jpeg"&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff)||(mime==="image/png"&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||(mime==="image/webp"&&data.toString("ascii",0,4)==="RIFF"&&data.toString("ascii",8,12)==="WEBP");
+        if(!valid)throw new TRPCError({code:"BAD_REQUEST",message:"The image file could not be verified."});
+        const ext=mime==="image/jpeg"?"jpg":mime.split("/")[1];
+        const uploaded=await storagePutPrivate("dating/chat/"+input.matchId+"/"+ctx.user.id+"/"+crypto.randomUUID()+"."+ext,data,mime);
+        const recipientId=await datingChatRecipient(input.matchId,ctx.user.id);
+        await sendDatingMessage(input.matchId,ctx.user.id,"TP_DATING_IMAGE_V1:"+JSON.stringify({storageKey:uploaded.key,mime}));
+        await sendPushSafely({title:"Photo from "+(ctx.user.name||"your match"),body:"Your match sent you a photo. Tap to view it.",url:"/dating",tag:"dating-photo-"+input.matchId+"-"+Date.now()},undefined,[recipientId]);
+        return {success:true};
+      }catch(e){if(e instanceof TRPCError)throw e;throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Photo could not be sent"});}
     }),
     block: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(({ctx,input})=>blockDatingUser(ctx.user.id,input.userId)),
     report: protectedProcedure.input(z.object({userId:z.number().int().positive(),reason:z.enum(["underage","harassment","fake_profile","nonconsensual","other"]),details:z.string().trim().max(1000).default("")})).mutation(({ctx,input})=>reportDatingUser(ctx.user.id,input.userId,input.reason,input.details))
