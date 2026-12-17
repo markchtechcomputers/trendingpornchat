@@ -8,10 +8,72 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { recordPaystackDatingCharge } from "../db";
 
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  // Paystack sends signed JSON webhooks. Register raw-body handler before express.json.
+  app.post("/api/paystack/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
+    const secret = ENV.paystackSecretKey;
+    if (!secret) return res.status(503).json({ error: "Payment webhook is not configured." });
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
+    const signature = req.header("x-paystack-signature") || "";
+    const expected = createHmac("sha512", secret).update(raw).digest("hex");
+    const suppliedBuffer = Buffer.from(signature, "hex");
+    const expectedBuffer = Buffer.from(expected, "hex");
+    if (!signature || suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+      return res.status(401).json({ error: "Invalid webhook signature." });
+    }
+    let event: any;
+    try { event = JSON.parse(raw.toString("utf8")); }
+    catch { return res.status(400).json({ error: "Invalid JSON payload." }); }
+    if (event?.event !== "charge.success") return res.status(200).json({ received: true, ignored: true });
+    const data = event.data || {};
+    const reference = typeof data.reference === "string" ? data.reference : "";
+    if (!reference) return res.status(400).json({ error: "Missing transaction reference." });
+    try {
+      const verifyResponse = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
+        headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!verifyResponse.ok) throw new Error("Paystack transaction verification failed.");
+      const verified = await verifyResponse.json() as { status?: boolean; data?: any };
+      const payment = verified.data;
+      if (!verified.status || payment?.status !== "success" || payment?.reference !== reference) {
+        return res.status(200).json({ received: true, verified: false });
+      }
+      const email = String(payment.customer?.email || data.customer?.email || "").trim().toLowerCase();
+      const amount = Number(payment.amount);
+      const currency = String(payment.currency || "");
+      if (!email || amount !== 19000 || currency !== "KES") {
+        console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
+        return res.status(200).json({ received: true, eligible: false });
+      }
+      const subscription = payment.subscription || data.subscription || {};
+      const result = await recordPaystackDatingCharge({
+        eventKey: "charge.success:" + reference,
+        eventType: "charge.success",
+        reference,
+        email,
+        amount,
+        currency,
+        customerCode: payment.customer?.customer_code || data.customer?.customer_code || null,
+        subscriptionCode: subscription.subscription_code || null,
+        planCode: payment.plan?.plan_code || data.plan?.plan_code || null,
+        periodEnd: subscription.next_payment_date || null,
+      });
+      if (!result.granted && result.reason === "account_email_not_unique_or_found") {
+        console.warn("[Paystack] Matching Trending Now account not found for payment email.");
+        return res.status(503).json({ error: "Matching member account is not available yet." });
+      }
+      return res.status(200).json({ received: true, granted: result.granted, reason: result.reason || null });
+    } catch (error) {
+      console.error("[Paystack] Dating webhook processing failed:", error);
+      return res.status(503).json({ error: "Webhook processing failed; retry later." });
+    }
+  });
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
