@@ -14,6 +14,11 @@ import { datingSubscriptionStatus, recordPaystackDatingCharge, updateDatingLocat
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
 const COMMUNITY_MESSAGE_PREFIX = "TP_CHAT_MSG_V2:";
+async function requirePaidCommunityAccess(userId:number){
+ const subscription=await datingSubscriptionStatus(userId);
+ if(!subscription.active)throw new TRPCError({code:"FORBIDDEN",message:"A KES 190 monthly Dating & Hookup subscription is required to use Messages, Friends, Requests and Find people. Subscribe in Dating & Hookup to unlock these sections."});
+}
+
 function isCommunityImageMessage(content:string){if(content.startsWith(COMMUNITY_MEDIA_PREFIX))return true;if(!content.startsWith(COMMUNITY_MESSAGE_PREFIX))return false;try{return Array.isArray(JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images)&&JSON.parse(content.slice(COMMUNITY_MESSAGE_PREFIX.length)).images.length>0;}catch{return false;}}
 const allowedEmojis = ["❤️", "🔥", "😂", "👏", "👀"] as const;
 async function sendPushSafely(payload: { title: string; body: string; url?: string; tag?: string }, excludeUserId?: number, onlyUserIds?: number[]) {
@@ -327,13 +332,14 @@ export const appRouter = router({
     report: protectedProcedure.input(z.object({userId:z.number().int().positive(),reason:z.enum(["underage","harassment","fake_profile","nonconsensual","other"]),details:z.string().trim().max(1000).default("")})).mutation(({ctx,input})=>reportDatingUser(ctx.user.id,input.userId,input.reason,input.details))
   }),
   community: router({
-    searchUsers: protectedProcedure.input(z.object({q:z.string().trim().min(2).max(60)})).query(({ctx,input})=>searchCommunityUsers(ctx.user.id,input.q)),
-    requests: protectedProcedure.query(({ctx})=>communityRequests(ctx.user.id)),
-    friends: protectedProcedure.query(({ctx})=>communityFriends(ctx.user.id)),
-    sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
-    respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
-    messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
+    searchUsers: protectedProcedure.input(z.object({q:z.string().trim().min(2).max(60)})).query(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);return searchCommunityUsers(ctx.user.id,input.q);}),
+    requests: protectedProcedure.query(async({ctx})=>{await requirePaidCommunityAccess(ctx.user.id);return communityRequests(ctx.user.id);}),
+    friends: protectedProcedure.query(async({ctx})=>{await requirePaidCommunityAccess(ctx.user.id);return communityFriends(ctx.user.id);}),
+    sendFriendRequest: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);try{return await sendCommunityRequest(ctx.user.id,input.userId);}catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Could not send request"});}}),
+    respondFriendRequest: protectedProcedure.input(z.object({requestId:z.number().int().positive(),accept:z.boolean()})).mutation(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);try{return await respondCommunityRequest(input.requestId,ctx.user.id,input.accept);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not update request"});}}),
+    messages: protectedProcedure.input(z.object({friendshipId:z.number().int().positive()})).query(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);try{return await communityMessages(input.friendshipId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not load chat"});}}),
     sendMessage: protectedProcedure.input(z.object({friendshipId:z.number().int().positive(),content:z.string().trim().min(1).max(30000)})).mutation(async({ctx,input})=>{
+      await requirePaidCommunityAccess(ctx.user.id);
       // Any authenticated community member may share media with friends.
       let result;
       try { result = await sendCommunityMessage(input.friendshipId,ctx.user.id,input.content); }
@@ -359,14 +365,14 @@ export const appRouter = router({
       } catch(error) { console.warn("[Push] Channel notification failed:",error); }
       return result;
     }),
-    openViewOnce: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await openCommunityViewOnce(input.kind,input.messageId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"This message is no longer available"});}}),
-    deleteMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive()})).mutation(async({ctx,input})=>{try{return await deleteCommunityMessage(input.kind,input.messageId,ctx.user.id,ctx.user.role==="admin");}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Message could not be deleted"});}}),
-    reactToMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive(),emoji:z.string().min(1).max(16)})).mutation(async({ctx,input})=>{try{return await toggleCommunityMessageReaction(input.kind,input.messageId,ctx.user.id,input.emoji);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Reaction could not be saved"});}}),
+    openViewOnce: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive()})).mutation(async({ctx,input})=>{if(input.kind==="direct")await requirePaidCommunityAccess(ctx.user.id);try{return await openCommunityViewOnce(input.kind,input.messageId,ctx.user.id);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"This message is no longer available"});}}),
+    deleteMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive()})).mutation(async({ctx,input})=>{if(input.kind==="direct")await requirePaidCommunityAccess(ctx.user.id);try{return await deleteCommunityMessage(input.kind,input.messageId,ctx.user.id,ctx.user.role==="admin");}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Message could not be deleted"});}}),
+    reactToMessage: protectedProcedure.input(z.object({kind:z.enum(["direct","channel"]),messageId:z.number().int().positive(),emoji:z.string().min(1).max(16)})).mutation(async({ctx,input})=>{if(input.kind==="direct")await requirePaidCommunityAccess(ctx.user.id);try{return await toggleCommunityMessageReaction(input.kind,input.messageId,ctx.user.id,input.emoji);}catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Reaction could not be saved"});}}),
     createChannel: adminProcedure.input(z.object({name:z.string().trim().min(2).max(50),description:z.string().trim().max(240).default("")})).mutation(async({ctx,input})=>{const slug=input.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);const result=await createCommunityChannel(input.name,slug,input.description,ctx.user.id);if(result.id)await sendPushSafely({title:"New community channel",body:input.name+" is now available. Tap to explore.",url:"/community?channel="+result.id,tag:"new-community-channel-"+result.id},ctx.user.id);return result;}),
     updateChannel: adminProcedure.input(z.object({channelId:z.number().int().positive(),name:z.string().trim().min(2).max(50),description:z.string().trim().max(240)})).mutation(async({ctx,input})=>{const result=await editCommunityChannel(input.channelId,input.name,input.description);try{const memberIds=await getCommunityChannelMemberIds(input.channelId);await sendPushSafely({title:"Channel updated",body:input.name+" has new channel information.",url:"/community?channel="+input.channelId,tag:"community-channel-update-"+input.channelId+"-"+Date.now()},ctx.user.id,memberIds);}catch(error){console.warn("[Push] Channel update notification failed:",error);}return result;}),
     deleteChannel: adminProcedure.input(z.object({channelId:z.number().int().positive()})).mutation(({input})=>removeCommunityChannel(input.channelId)),
-    sendCallSignal: protectedProcedure.input(z.object({callId:z.string().uuid(),recipientId:z.number().int().positive(),signalType:z.enum(["offer","answer","ice","hangup","reject"]),payload:z.record(z.string(),z.unknown()).optional()})).mutation(({ctx,input})=>createCommunityCallSignal({...input,senderId:ctx.user.id})),
-    callSignals: protectedProcedure.input(z.object({afterId:z.number().int().nonnegative().default(0)})).query(({ctx,input})=>communityCallSignals(ctx.user.id,input.afterId)),
+    sendCallSignal: protectedProcedure.input(z.object({callId:z.string().uuid(),recipientId:z.number().int().positive(),signalType:z.enum(["offer","answer","ice","hangup","reject"]),payload:z.record(z.string(),z.unknown()).optional()})).mutation(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);return createCommunityCallSignal({...input,senderId:ctx.user.id});}),
+    callSignals: protectedProcedure.input(z.object({afterId:z.number().int().nonnegative().default(0)})).query(async({ctx,input})=>{await requirePaidCommunityAccess(ctx.user.id);return communityCallSignals(ctx.user.id,input.afterId);}),
   }),
 });
 
