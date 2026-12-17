@@ -232,3 +232,17 @@
 @media(max-width:520px){.dating-subscription-status{padding:12px}.dating-subscription-status>p{font-size:12px}}
 
 .dating-distance-preference{border:1px solid var(--dating-border,rgba(127,127,127,.24));border-radius:14px;padding:16px;margin:4px 0 12px}.dating-distance-preference h3{font-size:15px;margin:0 0 5px}.dating-distance-preference p{font-size:13px;opacity:.72;margin:0 0 12px}.dating-person-details{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}.dating-person-details span{font-size:12px;padding:5px 8px;border-radius:999px;background:rgba(127,127,127,.12);color:inherit}.dating-filter-row{flex-wrap:wrap}.dating-filter-row label{min-width:120px;flex:1}
+
+
+/* Reply-to-message support in one-to-one dating chats */
+.dating-chat-message{position:relative;padding-bottom:29px!important}
+.dating-message-reply{position:absolute;right:8px;bottom:5px;display:inline-flex;align-items:center;gap:4px;width:auto!important;height:23px;padding:0 7px;border:1px solid rgba(120,140,160,.28)!important;border-radius:7px!important;background:transparent!important;color:inherit!important;font-size:10px;opacity:.78}
+.dating-message-reply:hover{opacity:1;background:rgba(120,140,160,.12)!important}
+.dating-reply-quote{display:flex;flex-direction:column;gap:3px;width:100%;margin:0 0 8px;padding:7px 9px;border:0;border-left:3px solid #2457d6;border-radius:5px;background:rgba(36,87,214,.09);color:inherit;text-align:left;cursor:pointer}
+.dating-reply-quote b{font-size:10px;color:#2457d6}
+.dating-reply-quote span{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;opacity:.82}
+.dating-reply-compose{display:flex;flex:0 0 100%;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-left:3px solid #2457d6;border-radius:8px;background:rgba(36,87,214,.08)}
+.dating-reply-compose>div{display:flex;min-width:0;flex-direction:column;gap:3px}
+.dating-reply-compose b{font-size:10px;color:#2457d6}
+.dating-reply-compose span{font-size:11px;overflow-wrap:anywhere;opacity:.8}
+.dating-reply-compose button{display:grid;place-items:center;flex:none;width:28px!important;height:28px;border:0;background:transparent!important;color:inherit!important}
