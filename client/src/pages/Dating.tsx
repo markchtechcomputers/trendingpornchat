@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Heart, MapPin, MessageCircle, ShieldAlert, ShieldCheck, Upload, X, Lock, RefreshCw, UserRound, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import "./Dating.css";
 
 type DatingTab = "discover" | "matches" | "profile";
 const intentions = [
