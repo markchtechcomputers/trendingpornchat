@@ -51,7 +51,8 @@ export default function Dating() {
   const [location,setLocation]=useState<{latitude:number;longitude:number}|null>(null);
   const [selectedMatch,setSelectedMatch]=useState<any>(null);
   const [message,setMessage]=useState("");
-  const [savingPhotos,setSavingPhotos]=useState(false);\n  const [photoProgress,setPhotoProgress]=useState({done:0,total:0});
+  const [savingPhotos,setSavingPhotos]=useState(false);
+  const [photoProgress,setPhotoProgress]=useState({done:0,total:0});
   const payQ=trpc.dating.paymentInfo.useQuery(undefined,{refetchInterval:15000});
   const profileQ=trpc.dating.profile.useQuery();
   const discoverQ=trpc.dating.discover.useQuery(location?{latitude:location.latitude,longitude:location.longitude}:{},{enabled:!!profileQ.data,refetchInterval:30000});
