@@ -1,0 +1,80 @@
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Heart, MapPin, MessageCircle, ShieldAlert, ShieldCheck, Upload, X, Lock, RefreshCw, UserRound, Sparkles } from "lucide-react";
+import { trpc } from "@/lib/trpc";
+
+type DatingTab = "discover" | "matches" | "profile";
+const intentions = [
+  ["friendship", "Friendship"],
+  ["casual_dating", "Casual dating"],
+  ["serious_relationship", "Long-term relationship"],
+  ["hookup", "Casual / hookup"],
+  ["sugar_dating", "Sugar dating"],
+] as const;
+const genders = [["woman","Woman"],["man","Man"],["nonbinary","Non-binary"],["other","Other"]] as const;
+const maxBirthDate = (() => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return d.toISOString().slice(0,10); })();
+function readDataUrl(file: File): Promise<string> {
+  return new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result||"")); reader.onerror=()=>reject(new Error("Photo could not be read.")); reader.readAsDataURL(file); });
+}
+function distanceLabel(km: number | null) {
+  if (km == null) return "Distance unavailable";
+  if (km <= 5) return "Within 5 km";
+  if (km <= 10) return "5–10 km away";
+  if (km <= 25) return "10–25 km away";
+  if (km <= 50) return "25–50 km away";
+  return "50+ km away";
+}
+export default function Dating() {
+  const [tab,setTab]=useState<DatingTab>("discover");
+  const [dateOfBirth,setDateOfBirth]=useState("");
+  const [gender,setGender]=useState<"woman"|"man"|"nonbinary"|"other">("woman");
+  const [interestedIn,setInterestedIn]=useState<string[]>(["man"]);
+  const [intention,setIntention]=useState<"friendship"|"casual_dating"|"serious_relationship"|"hookup"|"sugar_dating">("serious_relationship");
+  const [bio,setBio]=useState("");
+  const [cityLabel,setCityLabel]=useState("");
+  const [photoUrls,setPhotoUrls]=useState<string[]>([]);
+  const [location,setLocation]=useState<{latitude:number;longitude:number}|null>(null);
+  const [selectedMatch,setSelectedMatch]=useState<any>(null);
+  const [message,setMessage]=useState("");
+  const [savingPhotos,setSavingPhotos]=useState(false);
+  const payQ=trpc.dating.paymentInfo.useQuery(undefined,{refetchInterval:15000});
+  const profileQ=trpc.dating.profile.useQuery();
+  const discoverQ=trpc.dating.discover.useQuery(location?{latitude:location.latitude,longitude:location.longitude}:{},{enabled:!!profileQ.data,refetchInterval:30000});
+  const matchesQ=trpc.dating.matches.useQuery(undefined,{refetchInterval:15000});
+  const messagesQ=trpc.dating.messages.useQuery({matchId:selectedMatch?.id||0},{enabled:!!selectedMatch&&!!payQ.data?.active,refetchInterval:4000});
+  const saveProfile=trpc.dating.saveProfile.useMutation({onSuccess:async()=>{toast.success("Your dating profile is ready.");await profileQ.refetch();await discoverQ.refetch();setTab("discover");},onError:e=>toast.error(e.message)});
+  const upload=trpc.channel.uploadMedia.useMutation();
+  const like=trpc.dating.like.useMutation({onSuccess:async result=>{if(result.matched)toast.success("It's a match! You both liked each other.");else toast.success("Like sent.");await Promise.all([discoverQ.refetch(),matchesQ.refetch()]);},onError:e=>toast.error(e.message)});
+  const send=trpc.dating.sendMessage.useMutation({onSuccess:async()=>{setMessage("");await messagesQ.refetch();},onError:e=>toast.error(e.message)});
+  const block=trpc.dating.block.useMutation({onSuccess:async()=>{toast.success("Member blocked.");setSelectedMatch(null);await Promise.all([matchesQ.refetch(),discoverQ.refetch()]);},onError:e=>toast.error(e.message)});
+  const report=trpc.dating.report.useMutation({onSuccess:()=>toast.success("Report sent to the moderation team."),onError:e=>toast.error(e.message)});
+  const myProfile=profileQ.data;
+  const active=!!payQ.data?.active;
+  const matches=matchesQ.data||[];
+  const activeMessages=useMemo(()=>messagesQ.data||[],[messagesQ.data]);
+  const requestLocation=()=>{if(!navigator.geolocation){toast.error("Location is not available in this browser.");return;}navigator.geolocation.getCurrentPosition(pos=>{setLocation({latitude:pos.coords.latitude,longitude:pos.coords.longitude});toast.success("Approximate distance is now enabled.");},()=>toast.error("Location permission was not granted. You can still browse by city."),{enableHighAccuracy:false,timeout:10000,maximumAge:300000});};
+  const addPhotos=async(files:FileList|null)=>{if(!files?.length)return;if(photoUrls.length+files.length>5){toast.error("You can add up to five photos.");return;}setSavingPhotos(true);try{const added:string[]=[];for(const file of Array.from(files)){if(!["image/jpeg","image/png","image/webp"].includes(file.type)){toast.error(file.name+": choose JPG, PNG or WebP.");continue;}if(file.size>5*1024*1024){toast.error(file.name+": photo must be 5 MB or smaller.");continue;}const uploaded=await upload.mutateAsync({dataUrl:await readDataUrl(file),label:file.name,viewOnce:false});if(uploaded.url)added.push(uploaded.url);}setPhotoUrls(current=>[...current,...added].slice(0,5));}catch(e){toast.error(e instanceof Error?e.message:"Photo upload failed.");}finally{setSavingPhotos(false);}};
+  const startProfile=()=>{if(myProfile){setDateOfBirth(myProfile.dateOfBirth);setGender(myProfile.gender as any);setInterestedIn(myProfile.interestedIn);setIntention(myProfile.intention as any);setBio(myProfile.bio);setCityLabel(myProfile.cityLabel);setPhotoUrls(myProfile.photoUrls);}setTab("profile");};
+  const submitProfile=(e:React.FormEvent)=>{e.preventDefault();if(!dateOfBirth||dateOfBirth>maxBirthDate){toast.error("Dating is only for people aged 18 and over.");return;}if(!interestedIn.length){toast.error("Choose at least one gender you are interested in.");return;}saveProfile.mutate({dateOfBirth,gender,interestedIn:interestedIn as any,intention,bio,cityLabel,photoUrls,latitude:location?.latitude??null,longitude:location?.longitude??null,confirmAdult:true});};
+  const chooseTab=(next:DatingTab)=>{setTab(next);setSelectedMatch(null);};
+  return <div className="dating-root">
+    <header className="dating-header"><div><span className="dating-eyebrow"><Sparkles size={13}/> TRENDING NOW · DATING</span><h1>Meet someone new.</h1><p>Discover adults nearby, make mutual matches and chat privately.</p></div><button className="dating-profile-button" onClick={startProfile}><UserRound size={16}/>{myProfile?"Edit profile":"Create profile"}</button></header>
+    <nav className="dating-tabs"><button className={tab==="discover"?"active":""} onClick={()=>chooseTab("discover")}><Heart size={16}/> Discover</button><button className={tab==="matches"?"active":""} onClick={()=>chooseTab("matches")}><MessageCircle size={16}/> Matches <small>{matches.length}</small></button><button className={tab==="profile"?"active":""} onClick={startProfile}><UserRound size={16}/> My profile</button></nav>
+    {tab==="profile"&&<form className="dating-panel dating-profile-form" onSubmit={submitProfile}>
+      <div className="dating-panel-heading"><div><h2>Your dating profile</h2><p>Only adults 18+ can join. Your date of birth is used to check eligibility and is not shown publicly.</p></div><ShieldCheck size={22}/></div>
+      <label>Date of birth<input type="date" max={maxBirthDate} value={dateOfBirth} onChange={e=>setDateOfBirth(e.target.value)} required/></label>
+      <div className="dating-form-grid"><label>Gender<select value={gender} onChange={e=>setGender(e.target.value as any)}>{genders.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>What are you looking for?<select value={intention} onChange={e=>setIntention(e.target.value as any)}>{intentions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+      <fieldset><legend>Interested in</legend><div className="dating-checks">{genders.map(([v,l])=><label key={v}><input type="checkbox" checked={interestedIn.includes(v)} onChange={e=>setInterestedIn(old=>e.target.checked?[...old,v]:old.filter(x=>x!==v))}/>{l}</label>)}</div></fieldset>
+      <label>About you<textarea rows={4} maxLength={600} value={bio} onChange={e=>setBio(e.target.value)} placeholder="A little about yourself and what makes you smile…"/></label>
+      <label>City or area<input maxLength={100} value={cityLabel} onChange={e=>setCityLabel(e.target.value)} placeholder="e.g. Westlands, Nairobi"/></label>
+      <div className="dating-photo-section"><div><b>Profile photos</b><small>Up to 5 photos · JPG, PNG or WebP · 5 MB each</small></div><label className="dating-upload"><Upload size={16}/> Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={savingPhotos||photoUrls.length>=5} onChange={e=>void addPhotos(e.target.files)}/></label></div>
+      <div className="dating-photo-grid">{photoUrls.map((url,i)=><div key={url}><img src={url} alt={"Profile photo "+(i+1)}/><button type="button" onClick={()=>setPhotoUrls(old=>old.filter(x=>x!==url))} aria-label="Remove photo"><X size={14}/></button></div>)}</div>
+      <button type="button" className="dating-location-button" onClick={requestLocation}><MapPin size={16}/>{location?"Location enabled":"Allow approximate distance"}</button><small className="dating-privacy-note">Your exact coordinates are never shown to other members. Distance is displayed in broad ranges. Location is optional.</small>
+      <label className="dating-adult-confirm"><input type="checkbox" required/> I confirm I am 18 or older and agree to use this feature respectfully.</label>
+      <button className="dating-primary" type="submit" disabled={saveProfile.isPending||savingPhotos}>{saveProfile.isPending?"Saving…":"Save dating profile"}</button>
+    </form>}
+    {tab==="discover"&&(!myProfile?<div className="dating-empty"><Heart size={30}/><h2>Set up your dating profile</h2><p>Create a profile before discovering other members.</p><button className="dating-primary" onClick={startProfile}>Create my profile</button></div>:<><div className="dating-discover-tools"><span>{(discoverQ.data||[]).length} profiles to explore</span><button onClick={requestLocation}><MapPin size={15}/> {location?"Update distance":"Show approximate distance"}</button></div><div className="dating-card-grid">{(discoverQ.data||[]).map(person=><article className="dating-person-card" key={person.userId}><div className="dating-person-photo">{person.photoUrls?.[0]?<img src={person.photoUrls[0]} alt="Member profile"/>:<div className="dating-photo-placeholder"><UserRound size={42}/></div>}<span>{person.intention?.replaceAll("_"," ")}</span></div><div className="dating-person-info"><h3>{person.name}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm)}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-card-actions"><button className="dating-like" onClick={()=>like.mutate({userId:person.userId})} disabled={like.isPending}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={()=>{const reason=prompt("Why are you reporting this profile? Enter: underage, harassment, fake_profile, nonconsensual or other.");if(reason&&["underage","harassment","fake_profile","nonconsensual","other"].includes(reason))report.mutate({userId:person.userId,reason:reason as any,details:""});else if(reason)toast.error("Choose one of the listed report reasons.");}}><ShieldAlert size={15}/></button></div></div></article>)}</div>{discoverQ.isLoading&&<div className="dating-empty">Loading profiles…</div>}{!discoverQ.isLoading&&(discoverQ.data||[]).length===0&&<div className="dating-empty"><Heart size={28}/><h2>No profiles to show just yet</h2><p>Try again later, or update your profile preferences.</p><button className="dating-secondary" onClick={startProfile}>Edit preferences</button></div>}</>)}
+    {tab==="matches"&&<div className="dating-matches-layout"><div className="dating-match-list">{matches.length===0?<div className="dating-empty"><Heart size={28}/><h2>Your matches will appear here</h2><p>Like someone. If they like you back, it becomes a match.</p></div>:matches.map(m=><button className={"dating-match-row "+(selectedMatch?.id===m.id?"selected":"")} key={m.id} onClick={()=>setSelectedMatch(m)}><img src={m.photoUrls?.[0]||m.avatarUrl||"/channel-avatar.png"} alt=""/><span><b>{m.name}</b><small>{m.intention?.replaceAll("_"," ")||"Mutual match"}</small></span><Heart size={15}/></button>)}</div><section className="dating-match-chat">{!selectedMatch?<div className="dating-empty"><MessageCircle size={28}/><p>Select a match to continue.</p></div>:!active?<div className="dating-paywall"><Lock size={30}/><h2>Unlock your match chats</h2><p>Subscribe to Chat Premium for KES 190 per month to message all your mutual matches. Your subscription is checked securely by our server.</p><a className="dating-primary" href={payQ.data?.paymentUrl||"https://paystack.shop/pay/4p07am-01y"} target="_blank" rel="noreferrer">Subscribe with Paystack</a><small>Use the same email address as your Trending Now account. Access opens after Paystack confirms payment.</small><button className="dating-secondary" onClick={()=>void payQ.refetch()}><RefreshCw size={14}/> I have paid · Check status</button></div>:<><header className="dating-chat-header"><img src={selectedMatch.photoUrls?.[0]||selectedMatch.avatarUrl||"/channel-avatar.png"} alt=""/><div><b>{selectedMatch.name}</b><small>Mutual match</small></div><button onClick={()=>{if(confirm("Block this member and close the match?"))block.mutate({userId:selectedMatch.userId});}} title="Block member"><ShieldAlert size={16}/></button></header><div className="dating-chat-messages">{activeMessages.map(m=><div className={m.senderId===payQ.data?.userId?"mine":"theirs"} key={m.id}>{m.content}<small>{new Date(m.createdAt).toLocaleString()}</small></div>)}</div><form className="dating-chat-compose" onSubmit={e=>{e.preventDefault();if(message.trim())send.mutate({matchId:selectedMatch.id,content:message.trim()});}}><input value={message} onChange={e=>setMessage(e.target.value)} maxLength={4000} placeholder="Write a message…"/><button type="submit" disabled={!message.trim()||send.isPending}><MessageCircle size={16}/></button></form></>}</section></div>}
+    <footer className="dating-safety"><ShieldCheck size={16}/><span><b>Keep it respectful and safe.</b> Never send money to someone you just met. Block or report suspicious profiles. Dating is strictly for adults aged 18+.</span></footer>
+  </div>;
+}
