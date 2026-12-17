@@ -23,7 +23,7 @@ async function startServer() {
     const expected = createHmac("sha512", secret).update(raw).digest("hex");
     const suppliedBuffer = Buffer.from(signature, "hex");
     const expectedBuffer = Buffer.from(expected, "hex");
-    if (!signature || suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+    if (!/^[a-f0-9]{128}$/i.test(signature) || suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
       return res.status(401).json({ error: "Invalid webhook signature." });
     }
     let event: any;
@@ -47,7 +47,9 @@ async function startServer() {
       const email = String(payment.customer?.email || data.customer?.email || "").trim().toLowerCase();
       const amount = Number(payment.amount);
       const currency = String(payment.currency || "");
-      if (!email || amount !== 19000 || currency !== "KES") {
+      const verifiedPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
+      if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
+      if (!email || amount !== 19000 || currency !== "KES" || verifiedPlanCode !== ENV.paystackDatingPlanCode) {
         console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
         return res.status(200).json({ received: true, eligible: false });
       }
