@@ -205,6 +205,35 @@ export const appRouter = router({
       }
       return { accessCode: result.data.access_code, reference: result.data.reference };
     }),
+    initializeMobileMoneyPayment: protectedProcedure.input(z.object({
+      phone: z.string().trim().min(9).max(16),
+      provider: z.enum(["mpesa", "atl"]),
+    })).mutation(async ({ ctx, input }) => {
+      const email = ctx.user.email?.trim().toLowerCase();
+      if (!email) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Add an email address to your Trending Now account before subscribing." });
+      if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Mobile money payments are not configured yet." });
+      const rawPhone = input.phone.replaceAll(" ", "").replaceAll("-", "").replaceAll("(", "").replaceAll(")", "");
+      const phone = rawPhone.startsWith("+") ? rawPhone.slice(1) : rawPhone.startsWith("0") ? "254" + rawPhone.slice(1) : rawPhone;
+      if (!/^254[17][0-9]{8}$/.test(phone)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678." });
+      const response = await fetch("https://api.paystack.co/charge", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + ENV.paystackSecretKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          email,
+          amount: 19000,
+          currency: "KES",
+          mobile_money: { phone, provider: input.provider },
+          metadata: { app: "Trending Now", purpose: "dating_chat_mobile_money", user_id: ctx.user.id, mobile_money_provider: input.provider },
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const result = await response.json() as { status?: boolean; message?: string; data?: { reference?: string; status?: string; display_text?: string } };
+      if (!response.ok || !result.status || !result.data?.reference) {
+        console.error("[Paystack] Dating mobile money charge failed:", result.message || response.status);
+        throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not send the mobile money payment prompt. Please try again." });
+      }
+      return { reference: result.data.reference, status: result.data.status || "pending", displayText: result.data.display_text || "Check your phone and approve the payment prompt." };
+    }),
     uploadPhoto: protectedProcedure.input(z.object({dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
       const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
       if(!match)throw new TRPCError({code:"BAD_REQUEST",message:"Choose a JPG, PNG or WebP photo."});

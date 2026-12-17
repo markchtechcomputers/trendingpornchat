@@ -110,6 +110,30 @@ async function startServer() {
       const email = String(payment.customer?.email || data.customer?.email || "").trim().toLowerCase();
       const amount = Number(payment.amount);
       const currency = String(payment.currency || "");
+      const metadata = payment.metadata && typeof payment.metadata === "object" ? payment.metadata : {};
+      // One-time Kenyan mobile-money payments do not create a Paystack subscription.
+      // Grant access only for a verified KES 190 charge carrying our server-issued metadata.
+      if (metadata.purpose === "dating_chat_mobile_money") {
+        const metadataUserId = Number(metadata.user_id);
+        if (!email || !Number.isSafeInteger(metadataUserId) || metadataUserId <= 0 || amount !== 19000 || currency !== "KES" || payment.channel !== "mobile_money") {
+          console.warn("[Paystack] Dating mobile money payment rejected: metadata, channel, amount, or currency mismatch.");
+          return res.status(200).json({ received: true, eligible: false });
+        }
+        const mobileResult = await recordPaystackDatingCharge({
+          eventKey: "charge.success:" + reference,
+          eventType: "charge.success",
+          reference,
+          email,
+          amount,
+          currency,
+          customerCode: payment.customer?.customer_code || data.customer?.customer_code || null,
+          userId: metadataUserId,
+        });
+        if (!mobileResult.granted && mobileResult.reason === "account_email_not_unique_or_found") {
+          return res.status(503).json({ error: "Matching member account is not available yet." });
+        }
+        return res.status(200).json({ received: true, granted: mobileResult.granted, reason: mobileResult.reason || null });
+      }
       const transactionPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
       if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
       if (!email || amount !== 19000 || currency !== "KES" || (transactionPlanCode && transactionPlanCode !== ENV.paystackDatingPlanCode)) {
