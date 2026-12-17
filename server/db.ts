@@ -652,7 +652,7 @@ export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;
  if(input.photoUrls.length>5)throw new Error("You can add up to five profile photos.");
  if((input.latitude==null)!==(input.longitude==null))throw new Error("Location coordinates are incomplete.");
  const user=await request<DbUser[]>("tp_chat_users",{query:`select=id&id=eq.${userId}&limit=1`});if(!user[0])throw new Error("Account not found.");
- const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+ const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,is_moderated:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
  await request("tp_chat_dating_profiles",{method:"POST",query:"on_conflict=user_id",body:values,prefer:"resolution=merge-duplicates,return=minimal"});
  return {success:true};
 }
@@ -664,14 +664,14 @@ export async function discoverDatingProfiles(userId:number,location?:{latitude:n
  const mine=(await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,interested_in,latitude,longitude&user_id=eq.${userId}&limit=1`}))[0];
  if(!mine)throw new Error("Create your dating profile before exploring people.");
  const [profiles,blocks,likes,matches]=await Promise.all([
-  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=300"}),
+  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=300"}),
   request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(blocker_id.eq.${userId},blocked_id.eq.${userId})`}),
   request<Array<{to_user_id:number}>>("tp_chat_dating_likes",{query:`select=to_user_id&from_user_id=eq.${userId}`}),
   request<Array<{user_one_id:number;user_two_id:number}>>("tp_chat_dating_matches",{query:`select=user_one_id,user_two_id&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})`}),
  ]);
  const blocked=new Set(blocks.flatMap(b=>[b.blocker_id,b.blocked_id]));const liked=new Set(likes.map(x=>x.to_user_id));const matched=new Set(matches.map(m=>m.user_one_id===userId?m.user_two_id:m.user_one_id));
  const viewerLat=location?.latitude??mine.latitude,viewerLon=location?.longitude??mine.longitude;
- return profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&p.interested_in.includes(mine.gender)&&mine.interested_in.includes(p.gender)&&ageFromDob((p as any).date_of_birth||"2000-01-01")>=18)
+ return profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&p.interested_in.includes(mine.gender)&&mine.interested_in.includes(p.gender)&&ageFromDob(p.date_of_birth)>=18)
  .map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;return{userId:p.user_id,name:"Member",gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
  .slice(0,100);
 }
@@ -735,13 +735,11 @@ export async function reportDatingUser(reporter:number,reported:number,reason:st
 export async function recordPaystackDatingCharge(input:{eventKey:string;eventType:string;reference:string;email:string;amount:number;currency:string;customerCode?:string|null;subscriptionCode?:string|null;planCode?:string|null;periodEnd?:string|null}){
  const email=input.email.trim().toLowerCase();
  if(input.amount!==19000||input.currency!=="KES"||!email||!input.reference)return {granted:false,reason:"payment_mismatch" as const};
- const users=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&id=eq.${encodeURIComponent("")}&limit=0`}).catch(()=>[]);
- const matching=users.length?users:await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
+ const matching=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
  if(matching.length!==1)return {granted:false,reason:"account_email_not_unique_or_found" as const};
  const user=matching[0];
- await request("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:input.eventType},prefer:"resolution=ignore-duplicates,return=minimal"});
- const existing=await request<Array<{event_key:string}>>("tp_chat_dating_paystack_events",{query:`select=event_key&event_key=eq.${encodeURIComponent(input.eventKey)}&limit=1`});
- if(!existing.length)return {granted:false,reason:"event_not_recorded" as const};
+ const inserted=await request<Array<{id:number}>>("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:input.eventType},prefer:"resolution=ignore-duplicates,return=representation"});
+ if(!inserted.length)return {granted:false,reason:"duplicate_event" as const};
  const now=Date.now(),periodEnd=input.periodEnd&&Number.isFinite(Date.parse(input.periodEnd))?new Date(input.periodEnd):new Date(now+30*24*60*60*1000);
  const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${user.id}&limit=1`});
  const previousEnd=current[0]?.current_period_end?new Date(current[0].current_period_end):null;
