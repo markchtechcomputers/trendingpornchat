@@ -188,9 +188,14 @@ export const appRouter = router({
       const email = ctx.user.email?.trim().toLowerCase();
       if (!email) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Add an email address to your Trending Now account before subscribing." });
       if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Mobile money payments are not configured yet." });
-      const rawPhone = input.phone.replaceAll(" ", "").replaceAll("-", "").replaceAll("(", "").replaceAll(")", "");
-      const phone = rawPhone.startsWith("+") ? rawPhone.slice(1) : rawPhone.startsWith("0") ? "254" + rawPhone.slice(1) : rawPhone;
-      if (!/^254[17][0-9]{8}$/.test(phone)) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678." });
+      // Accept common Kenyan input styles (07..., 01..., 254..., +254...),
+      // then send Paystack the international +254 format documented for Kenya.
+      const phoneDigits = input.phone.replace(/\\D/g, "");
+      const nationalPhone = phoneDigits.startsWith("254") ? phoneDigits.slice(3) : phoneDigits.startsWith("0") ? phoneDigits.slice(1) : phoneDigits;
+      if (!/^[17][0-9]{8}$/.test(nationalPhone)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan M-PESA or Airtel Money number, e.g. 0712345678 or +254712345678." });
+      }
+      const phone = "+254" + nationalPhone;
       const response = await fetch("https://api.paystack.co/charge", {
         method: "POST",
         headers: { Authorization: "Bearer " + ENV.paystackSecretKey, "Content-Type": "application/json", Accept: "application/json" },
