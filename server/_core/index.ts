@@ -33,7 +33,7 @@ async function startServer() {
         const key = part.slice(0, separator).trim();
         const value = part.slice(separator + 1).trim();
         if (key === "t") {
-          if (timestamp !== null || !/^\\d+$/.test(value)) return res.status(401).json({ error: "Invalid webhook timestamp." });
+          if (timestamp !== null || !/^\d+$/.test(value)) return res.status(401).json({ error: "Invalid webhook timestamp." });
           timestamp = Number(value);
         } else if (key === "v1") {
           const colon = value.indexOf(":");
