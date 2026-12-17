@@ -9,7 +9,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { recordPaystackDatingCharge } from "../db";
+import { recordPaystackDatingCharge, recordPaystackDatingSubscription, findDatingSubscriptionByEmail } from "../db";
 
 async function startServer() {
   const app = express();
@@ -60,9 +60,40 @@ async function startServer() {
     let event: any;
     try { event = JSON.parse(raw.toString("utf8")); }
     catch { return res.status(400).json({ error: "Invalid JSON payload." }); }
-    if (event?.event !== "charge.success") return res.status(200).json({ received: true, ignored: true });
     const data = event.data || {};
-    const reference = typeof data.reference === "string" ? data.reference : "";
+    if (event?.event === "subscription.create") {
+      try {
+        const subscriptionCode = String(data.subscription_code || data.subscription?.subscription_code || "");
+        if (!subscriptionCode) return res.status(200).json({ received: true, ignored: true });
+        const response = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(subscriptionCode), {
+          headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error("Paystack subscription verification failed.");
+        const verified = await response.json() as { status?: boolean; data?: any };
+        const subscription = verified.data;
+        const email = String(subscription?.customer?.email || data.customer?.email || "").trim().toLowerCase();
+        const planCode = String(subscription?.plan?.plan_code || data.plan?.plan_code || "");
+        if (!verified.status || !email || planCode !== ENV.paystackDatingPlanCode || Number(subscription?.amount) !== 19000 || subscription?.plan?.currency !== "KES" || !["active","non-renewing"].includes(String(subscription?.status || ""))) {
+          return res.status(200).json({ received: true, eligible: false, reason: "subscription_mismatch" });
+        }
+        const stored = await recordPaystackDatingSubscription({
+          eventKey: "subscription.create:" + subscriptionCode,
+          email,
+          customerCode: subscription.customer?.customer_code || data.customer?.customer_code || null,
+          subscriptionCode,
+          planCode,
+          periodEnd: subscription.next_payment_date || null,
+        });
+        if (!stored.stored && stored.reason === "account_email_not_unique_or_found") return res.status(503).json({ error: "Matching member account is not available yet." });
+        return res.status(200).json({ received: true, subscriptionStored: stored.stored });
+      } catch (error) {
+        console.error("[Paystack] Dating subscription event failed:", error);
+        return res.status(503).json({ error: "Subscription event processing failed; retry later." });
+      }
+    }
+    if (event?.event !== "charge.success") return res.status(200).json({ received: true, ignored: true });
+    const reference = typeof data.reference === "string" ? data.reference : (typeof data.transaction?.reference === "string" ? data.transaction.reference : "");
     if (!reference) return res.status(400).json({ error: "Missing transaction reference." });
     try {
       const verifyResponse = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
@@ -85,8 +116,13 @@ async function startServer() {
         return res.status(200).json({ received: true, eligible: false });
       }
       const subscriptionHint = payment.subscription || data.subscription || {};
-      const subscriptionCode = String(subscriptionHint.subscription_code || payment.subscription_code || data.subscription_code || "");
-      if (!subscriptionCode) return res.status(200).json({ received: true, eligible: false, reason: "not_a_subscription_charge" });
+      let subscriptionCode = String(subscriptionHint.subscription_code || payment.subscription_code || data.subscription_code || "");
+      let savedSubscription: Awaited<ReturnType<typeof findDatingSubscriptionByEmail>> = null;
+      if (!subscriptionCode) {
+        savedSubscription = await findDatingSubscriptionByEmail(email);
+        subscriptionCode = savedSubscription?.subscriptionCode || "";
+      }
+      if (!subscriptionCode) return res.status(503).json({ error: "Subscription details have not arrived yet; retry later." });
       const subscriptionResponse = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(subscriptionCode), {
         headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
         signal: AbortSignal.timeout(10000),
@@ -94,7 +130,7 @@ async function startServer() {
       if (!subscriptionResponse.ok) throw new Error("Paystack subscription verification failed.");
       const subscriptionResult = await subscriptionResponse.json() as { status?: boolean; data?: any };
       const subscription = subscriptionResult.data;
-      const verifiedPlanCode = String(subscription?.plan?.plan_code || payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
+      const verifiedPlanCode = String(subscription?.plan?.plan_code || payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || savedSubscription?.planCode || "");
       if (!subscriptionResult.status || !["active", "non-renewing"].includes(String(subscription?.status || "")) || verifiedPlanCode !== ENV.paystackDatingPlanCode) {
         return res.status(200).json({ received: true, eligible: false, reason: "subscription_or_plan_mismatch" });
       }
@@ -105,7 +141,7 @@ async function startServer() {
         email,
         amount,
         currency,
-        customerCode: payment.customer?.customer_code || data.customer?.customer_code || null,
+        customerCode: payment.customer?.customer_code || data.customer?.customer_code || savedSubscription?.customerCode || null,
         subscriptionCode,
         planCode: payment.plan?.plan_code || data.plan?.plan_code || null,
         periodEnd: subscription.next_payment_date || null,
