@@ -246,3 +246,15 @@
 .dating-reply-compose b{font-size:10px;color:#2457d6}
 .dating-reply-compose span{font-size:11px;overflow-wrap:anywhere;opacity:.8}
 .dating-reply-compose button{display:grid;place-items:center;flex:none;width:28px!important;height:28px;border:0;background:transparent!important;color:inherit!important}
+
+
+/* Keep discovery controls together in profile settings instead of scattering them across Discover. */
+.dating-discovery-preferences{display:grid;gap:13px;margin:4px 0 14px;padding:16px;border:1px solid var(--dating-border,rgba(127,127,127,.24));border-radius:14px;background:var(--card,transparent)}
+.dating-discovery-preferences h3{margin:0 0 5px;font-size:15px}
+.dating-discovery-preferences p{margin:0;color:var(--muted-foreground,#64748b);font-size:12px;line-height:1.55}
+.dating-discovery-preferences .dating-form-grid{margin:0}
+.dating-preferences-shortcut{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid var(--border,#dfe4ed);border-radius:9px;background:var(--card,#fff);color:var(--foreground,#172033);font-size:12px;font-weight:700;cursor:pointer}
+.dating-preferences-shortcut:hover{border-color:#2457d6;color:#2457d6}
+.dating-message-reply{min-height:28px!important;padding:0 9px!important;cursor:pointer;opacity:1!important}
+.dating-message-reply:focus-visible,.dating-preferences-shortcut:focus-visible{outline:2px solid #2457d6;outline-offset:2px}
+@media(max-width:700px){.dating-discovery-preferences{padding:13px}.dating-preferences-shortcut{min-height:40px}}
