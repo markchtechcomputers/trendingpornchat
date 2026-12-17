@@ -191,7 +191,7 @@ export const appRouter = router({
       const email=ctx.user.email?.trim().toLowerCase();
       if(!email)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add an email address to your account before payment."});
       if(!ENV.paystackSecretKey)throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Paystack is not configured."});
-      const digits=input.phone.replace(/\\D/g,""),national=digits.startsWith("254")?digits.slice(3):digits.startsWith("0")?digits.slice(1):digits;
+      const digits=input.phone.replace(/\D/g,""),national=digits.startsWith("254")?digits.slice(3):digits.startsWith("0")?digits.slice(1):digits;
       if(!/^[17][0-9]{8}$/.test(national))throw new TRPCError({code:"BAD_REQUEST",message:"Enter a valid Kenyan mobile-money number."});
       const response=await fetch("https://api.paystack.co/charge",{method:"POST",headers:{Authorization:"Bearer "+ENV.paystackSecretKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({email,amount:10000,currency:"KES",mobile_money:{phone:"+254"+national,provider:input.provider},metadata:{app:"Trending Now",purpose:"dating_lifetime_verification",user_id:ctx.user.id}}),signal:AbortSignal.timeout(15000)});
       const result=await response.json() as {status?:boolean;message?:string;data?:{reference?:string;status?:string;display_text?:string}};
