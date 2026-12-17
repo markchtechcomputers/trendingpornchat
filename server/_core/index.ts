@@ -8,10 +8,155 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { recordPaystackDatingCharge, recordPaystackDatingSubscription, findDatingSubscriptionByEmail } from "../db";
 
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  // Paystack sends signed JSON webhooks. Register raw-body handler before express.json.
+  app.post("/api/paystack/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
+    const secret = ENV.paystackSecretKey;
+    if (!secret) return res.status(503).json({ error: "Paystack API secret is not configured." });
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
+    const modernSignature = req.header("paystack-signature") || "";
+    const legacySignature = req.header("x-paystack-signature") || "";
+    let signatureValid = false;
+    if (modernSignature) {
+      const webhookSecret = ENV.paystackWebhookSecret;
+      if (!webhookSecret) return res.status(503).json({ error: "Paystack webhook signing secret is not configured." });
+      let timestamp: number | null = null;
+      const signatures: string[] = [];
+      for (const part of modernSignature.split(",")) {
+        const separator = part.indexOf("=");
+        if (separator < 0) continue;
+        const key = part.slice(0, separator).trim();
+        const value = part.slice(separator + 1).trim();
+        if (key === "t") {
+          if (timestamp !== null || !/^\d+$/.test(value)) return res.status(401).json({ error: "Invalid webhook timestamp." });
+          timestamp = Number(value);
+        } else if (key === "v1") {
+          const colon = value.indexOf(":");
+          if (colon >= 0) signatures.push(value.slice(colon + 1));
+        }
+      }
+      if (timestamp === null || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) {
+        return res.status(401).json({ error: "Expired webhook signature." });
+      }
+      const expected = createHmac("sha512", webhookSecret).update(String(timestamp) + ".").update(raw).digest();
+      signatureValid = signatures.some(value => {
+        if (!/^[a-f0-9]{128}$/.test(value)) return false;
+        const supplied = Buffer.from(value, "hex");
+        return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+      });
+    } else if (legacySignature) {
+      const expected = createHmac("sha512", secret).update(raw).digest();
+      if (/^[a-f0-9]{128}$/i.test(legacySignature)) {
+        const supplied = Buffer.from(legacySignature, "hex");
+        signatureValid = supplied.length === expected.length && timingSafeEqual(supplied, expected);
+      }
+    }
+    if (!signatureValid) return res.status(401).json({ error: "Invalid webhook signature." });
+    let event: any;
+    try { event = JSON.parse(raw.toString("utf8")); }
+    catch { return res.status(400).json({ error: "Invalid JSON payload." }); }
+    const data = event.data || {};
+    if (event?.event === "subscription.create") {
+      try {
+        const subscriptionCode = String(data.subscription_code || data.subscription?.subscription_code || "");
+        if (!subscriptionCode) return res.status(200).json({ received: true, ignored: true });
+        const response = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(subscriptionCode), {
+          headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error("Paystack subscription verification failed.");
+        const verified = await response.json() as { status?: boolean; data?: any };
+        const subscription = verified.data;
+        const email = String(subscription?.customer?.email || data.customer?.email || "").trim().toLowerCase();
+        const planCode = String(subscription?.plan?.plan_code || data.plan?.plan_code || "");
+        if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
+        if (!verified.status || !email || planCode !== ENV.paystackDatingPlanCode || Number(subscription?.amount) !== 19000 || subscription?.plan?.currency !== "KES" || !["active","non-renewing"].includes(String(subscription?.status || ""))) {
+          return res.status(200).json({ received: true, eligible: false, reason: "subscription_mismatch" });
+        }
+        const stored = await recordPaystackDatingSubscription({
+          eventKey: "subscription.create:" + subscriptionCode,
+          email,
+          customerCode: subscription.customer?.customer_code || data.customer?.customer_code || null,
+          subscriptionCode,
+          planCode,
+          periodEnd: subscription.next_payment_date || null,
+        });
+        if (!stored.stored && stored.reason === "account_email_not_unique_or_found") return res.status(503).json({ error: "Matching member account is not available yet." });
+        return res.status(200).json({ received: true, subscriptionStored: stored.stored });
+      } catch (error) {
+        console.error("[Paystack] Dating subscription event failed:", error);
+        return res.status(503).json({ error: "Subscription event processing failed; retry later." });
+      }
+    }
+    if (event?.event !== "charge.success") return res.status(200).json({ received: true, ignored: true });
+    const reference = typeof data.reference === "string" ? data.reference : (typeof data.transaction?.reference === "string" ? data.transaction.reference : "");
+    if (!reference) return res.status(400).json({ error: "Missing transaction reference." });
+    try {
+      const verifyResponse = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
+        headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!verifyResponse.ok) throw new Error("Paystack transaction verification failed.");
+      const verified = await verifyResponse.json() as { status?: boolean; data?: any };
+      const payment = verified.data;
+      if (!verified.status || payment?.status !== "success" || payment?.reference !== reference) {
+        return res.status(200).json({ received: true, verified: false });
+      }
+      const email = String(payment.customer?.email || data.customer?.email || "").trim().toLowerCase();
+      const amount = Number(payment.amount);
+      const currency = String(payment.currency || "");
+      const transactionPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
+      if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
+      if (!email || amount !== 19000 || currency !== "KES" || (transactionPlanCode && transactionPlanCode !== ENV.paystackDatingPlanCode)) {
+        console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
+        return res.status(200).json({ received: true, eligible: false });
+      }
+      const subscriptionHint = payment.subscription || data.subscription || {};
+      let subscriptionCode = String(subscriptionHint.subscription_code || payment.subscription_code || data.subscription_code || "");
+      let savedSubscription: Awaited<ReturnType<typeof findDatingSubscriptionByEmail>> = null;
+      if (!subscriptionCode) {
+        savedSubscription = await findDatingSubscriptionByEmail(email);
+        subscriptionCode = savedSubscription?.subscriptionCode || "";
+      }
+      if (!subscriptionCode) return res.status(503).json({ error: "Subscription details have not arrived yet; retry later." });
+      const subscriptionResponse = await fetch("https://api.paystack.co/subscription/" + encodeURIComponent(subscriptionCode), {
+        headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!subscriptionResponse.ok) throw new Error("Paystack subscription verification failed.");
+      const subscriptionResult = await subscriptionResponse.json() as { status?: boolean; data?: any };
+      const subscription = subscriptionResult.data;
+      const verifiedPlanCode = String(subscription?.plan?.plan_code || payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || savedSubscription?.planCode || "");
+      if (!subscriptionResult.status || !["active", "non-renewing"].includes(String(subscription?.status || "")) || verifiedPlanCode !== ENV.paystackDatingPlanCode) {
+        return res.status(200).json({ received: true, eligible: false, reason: "subscription_or_plan_mismatch" });
+      }
+      const result = await recordPaystackDatingCharge({
+        eventKey: "charge.success:" + reference,
+        eventType: "charge.success",
+        reference,
+        email,
+        amount,
+        currency,
+        customerCode: payment.customer?.customer_code || data.customer?.customer_code || savedSubscription?.customerCode || null,
+        subscriptionCode,
+        planCode: payment.plan?.plan_code || data.plan?.plan_code || null,
+        periodEnd: subscription.next_payment_date || null,
+      });
+      if (!result.granted && result.reason === "account_email_not_unique_or_found") {
+        console.warn("[Paystack] Matching Trending Now account not found for payment email.");
+        return res.status(503).json({ error: "Matching member account is not available yet." });
+      }
+      return res.status(200).json({ received: true, granted: result.granted, reason: result.reason || null });
+    } catch (error) {
+      console.error("[Paystack] Dating webhook processing failed:", error);
+      return res.status(503).json({ error: "Webhook processing failed; retry later." });
+    }
+  });
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

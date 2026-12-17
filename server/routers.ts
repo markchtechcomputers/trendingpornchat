@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { searchCommunityUsers, communityRequests, sendCommunityRequest, respondCommunityRequest, communityFriends, communityMessages, sendCommunityMessage, communityChannels, joinCommunityChannel, leaveCommunityChannel, communityChannelMessages, sendCommunityChannelMessage, createCommunityChannel, editCommunityChannel, removeCommunityChannel, createCommunityCallSignal, communityCallSignals, deleteCommunityMessage, toggleCommunityMessageReaction, openCommunityViewOnce } from "./db";
 import { z } from "zod";
 import { isValidPushEndpoint, notifyPushSubscribers } from "./push";
+import { datingSubscriptionStatus, saveDatingProfile, myDatingProfile, discoverDatingProfiles, likeDatingProfile, datingMatches, datingMessages, sendDatingMessage, blockDatingUser, reportDatingUser } from "./db";
 
 const reportReason = z.enum(["underage", "nonconsensual", "illegal", "other"]);
 const COMMUNITY_MEDIA_PREFIX = "TP_CHAT_MEDIA_V1:";
@@ -47,9 +48,9 @@ export const appRouter = router({
   }),
   push: router({
     publicKey: publicProcedure.query(() => ({ publicKey: ENV.pushVapidPublicKey })),
-    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().url().max(2048).refine((value) => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } }, "Push endpoint must be a valid HTTPS URL."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
+    subscribe: protectedProcedure.input(z.object({ subscription: z.object({ endpoint: z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.").refine((value) => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } }, "Push endpoint must be a valid HTTPS URL."), expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(80).max(200), auth: z.string().min(16).max(100) }) }) }))
       .mutation(({ ctx, input }) => savePushSubscription(ctx.user.id, input.subscription)),
-    unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().url().max(2048) }))
+    unsubscribe: protectedProcedure.input(z.object({ endpoint: z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.") }))
       .mutation(({ ctx, input }) => deletePushSubscription(ctx.user.id, input.endpoint)),
   }),
   channel: router({
@@ -177,6 +178,57 @@ export const appRouter = router({
     reports: adminProcedure.query(() => getPostReports()),
     resolveReport: adminProcedure.input(z.object({ reportId: z.number().int().positive() }))
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
+  }),
+  dating: router({
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
+    uploadPhoto: protectedProcedure.input(z.object({dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
+      const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+      if(!match)throw new TRPCError({code:"BAD_REQUEST",message:"Choose a JPG, PNG or WebP photo."});
+      const mime=match[1],data=Buffer.from(match[2],"base64");
+      if(!data.length||data.length>5*1024*1024)throw new TRPCError({code:"BAD_REQUEST",message:"Each profile photo must be 5 MB or smaller."});
+      const isJpeg=mime==="image/jpeg"&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff;
+      const isPng=mime==="image/png"&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      const isWebp=mime==="image/webp"&&data.toString("ascii",0,4)==="RIFF"&&data.toString("ascii",8,12)==="WEBP";
+      if(!(isJpeg||isPng||isWebp))throw new TRPCError({code:"BAD_REQUEST",message:"The photo file could not be verified."});
+      const ext=mime==="image/jpeg"?"jpg":mime.split("/")[1];
+      const uploaded=await storagePutPublic("dating/profile-"+ctx.user.id+"-"+crypto.randomUUID()+"."+ext,data,mime);
+      return {url:uploaded.url};
+    }),
+    profile: protectedProcedure.query(({ctx})=>myDatingProfile(ctx.user.id)),
+    saveProfile: protectedProcedure.input(z.object({
+      dateOfBirth:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      gender:z.enum(["woman","man","nonbinary","other"]),
+      interestedIn:z.array(z.enum(["woman","man","nonbinary","other"])).min(1).max(4),
+      intention:z.enum(["friendship","casual_dating","serious_relationship","hookup","sugar_dating"]),
+      bio:z.string().trim().max(600).default(""),
+      cityLabel:z.string().trim().max(100).default(""),
+      latitude:z.number().min(-90).max(90).nullable().optional(),
+      longitude:z.number().min(-180).max(180).nullable().optional(),
+      photoUrls:z.array(z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.")).max(5),
+      confirmAdult:z.literal(true)
+    })).mutation(async({ctx,input})=>{
+      try{return await saveDatingProfile(ctx.user.id,{...input});}
+      catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Profile could not be saved"});}
+    }),
+    discover: protectedProcedure.input(z.object({latitude:z.number().min(-90).max(90).optional(),longitude:z.number().min(-180).max(180).optional()})).query(async({ctx,input})=>{
+      try{return await discoverDatingProfiles(ctx.user.id,input.latitude!==undefined&&input.longitude!==undefined?{latitude:input.latitude,longitude:input.longitude}:undefined);}
+      catch(e){throw new TRPCError({code:"BAD_REQUEST",message:e instanceof Error?e.message:"Profiles could not be loaded"});}
+    }),
+    like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
+      try{return await likeDatingProfile(ctx.user.id,input.userId);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
+    }),
+    matches: protectedProcedure.query(({ctx})=>datingMatches(ctx.user.id)),
+    messages: protectedProcedure.input(z.object({matchId:z.number().int().positive()})).query(async({ctx,input})=>{
+      try{return await datingMessages(input.matchId,ctx.user.id);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+    }),
+    sendMessage: protectedProcedure.input(z.object({matchId:z.number().int().positive(),content:z.string().trim().min(1).max(4000)})).mutation(async({ctx,input})=>{
+      try{return await sendDatingMessage(input.matchId,ctx.user.id,input.content);}
+      catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Dating chat is locked"});}
+    }),
+    block: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(({ctx,input})=>blockDatingUser(ctx.user.id,input.userId)),
+    report: protectedProcedure.input(z.object({userId:z.number().int().positive(),reason:z.enum(["underage","harassment","fake_profile","nonconsensual","other"]),details:z.string().trim().max(1000).default("")})).mutation(({ctx,input})=>reportDatingUser(ctx.user.id,input.userId,input.reason,input.details))
   }),
   community: router({
     searchUsers: protectedProcedure.input(z.object({q:z.string().trim().min(2).max(60)})).query(({ctx,input})=>searchCommunityUsers(ctx.user.id,input.q)),
