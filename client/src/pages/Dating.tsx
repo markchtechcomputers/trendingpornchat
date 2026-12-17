@@ -181,11 +181,11 @@ export default function Dating() {
     if(!locationTracking||!navigator.geolocation)return;
     const watchId=navigator.geolocation.watchPosition(position=>{
       const next={latitude:position.coords.latitude,longitude:position.coords.longitude};
-      setLocation(next);
       const previous=lastLocationSave.current;
       const radians=(n:number)=>n*Math.PI/180;
       const distance=previous?6371*2*Math.asin(Math.sqrt(Math.sin(radians(next.latitude-previous.latitude)/2)**2+Math.cos(radians(previous.latitude))*Math.cos(radians(next.latitude))*Math.sin(radians(next.longitude-previous.longitude)/2)**2)):Infinity;
       if(distance>=0.5){
+        setLocation(next);
         lastLocationSave.current=next;
         updateLocation.mutate(next);
         void discoverQ.refetch();
