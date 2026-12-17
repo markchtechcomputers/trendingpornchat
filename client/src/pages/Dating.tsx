@@ -11,6 +11,7 @@ const intentions = [
   ["serious_relationship", "Long-term relationship"],
   ["hookup", "Casual / hookup"],
   ["sugar_dating", "Sugar dating"],
+  ["sugar_mummy", "Sugar mummy"],
 ] as const;
 const genders = [["woman","Woman"],["man","Man"],["nonbinary","Non-binary"],["other","Other"]] as const;
 const maxBirthDate = (() => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return d.toISOString().slice(0,10); })();
@@ -57,7 +58,7 @@ export default function Dating() {
   const [dateOfBirth,setDateOfBirth]=useState("");
   const [gender,setGender]=useState<"woman"|"man"|"nonbinary"|"other">("woman");
   const [interestedIn,setInterestedIn]=useState<string[]>(["man"]);
-  const [intention,setIntention]=useState<"friendship"|"casual_dating"|"serious_relationship"|"hookup"|"sugar_dating">("serious_relationship");
+  const [intention,setIntention]=useState<"friendship"|"casual_dating"|"serious_relationship"|"hookup"|"sugar_dating"|"sugar_mummy">("serious_relationship");
   const [bio,setBio]=useState("");
   const [cityLabel,setCityLabel]=useState("");
   const [education,setEducation]=useState("");
