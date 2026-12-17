@@ -230,3 +230,5 @@
 .dating-location-status{display:grid;justify-items:start;gap:7px}
 .dating-location-stop{border:0;background:transparent;color:var(--muted-foreground,#64748b);font-size:11px;text-decoration:underline;cursor:pointer;padding:3px 0}
 @media(max-width:520px){.dating-subscription-status{padding:12px}.dating-subscription-status>p{font-size:12px}}
+
+.dating-distance-preference{border:1px solid var(--dating-border,rgba(127,127,127,.24));border-radius:14px;padding:16px;margin:4px 0 12px}.dating-distance-preference h3{font-size:15px;margin:0 0 5px}.dating-distance-preference p{font-size:13px;opacity:.72;margin:0 0 12px}.dating-person-details{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}.dating-person-details span{font-size:12px;padding:5px 8px;border-radius:999px;background:rgba(127,127,127,.12);color:inherit}.dating-filter-row{flex-wrap:wrap}.dating-filter-row label{min-width:120px;flex:1}

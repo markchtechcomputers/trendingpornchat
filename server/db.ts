@@ -637,7 +637,7 @@ export async function communityCallSignals(userId:number,afterId:number){
 
 
 /* Dating & Hookup: all access is server-side and private coordinates never leave this module. */
-type DatingProfileRow={user_id:number;date_of_birth:string;gender:string;interested_in:string[];intention:string;bio:string;city_label:string;latitude:number|null;longitude:number|null;photo_urls:string[];is_active:boolean;is_moderated:boolean;accepted_adult_terms_at:string};
+type DatingProfileRow={user_id:number;date_of_birth:string;gender:string;interested_in:string[];intention:string;bio:string;city_label:string;education:string|null;work:string|null;pets:string|null;love_language:string|null;distance_unit:string;max_distance:number;latitude:number|null;longitude:number|null;photo_urls:string[];is_active:boolean;is_moderated:boolean;accepted_adult_terms_at:string};
 type DatingSubscriptionRow={user_id:number;email:string;status:string;current_period_end:string|null;subscription_code:string|null;plan_code?:string|null};
 function ageFromDob(dob:string){const d=new Date(dob+"T00:00:00Z");if(!Number.isFinite(d.getTime()))return 0;const now=new Date();let age=now.getUTCFullYear()-d.getUTCFullYear();if(now.getUTCMonth()<d.getUTCMonth()||(now.getUTCMonth()===d.getUTCMonth()&&now.getUTCDate()<d.getUTCDate()))age--;return age;}
 function kmBetween(aLat:number,aLon:number,bLat:number,bLon:number){const rad=(n:number)=>n*Math.PI/180;const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
@@ -654,35 +654,37 @@ export async function updateDatingLocation(userId:number,latitude:number,longitu
  await request("tp_chat_dating_profiles",{method:"PATCH",query:`user_id=eq.${userId}`,body:{latitude,longitude,updated_at:new Date().toISOString()},prefer:"return=minimal"});
  return {success:true,updatedAt:new Date().toISOString()};
 }
-export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;gender:string;interestedIn:string[];intention:string;bio:string;cityLabel:string;latitude?:number|null;longitude?:number|null;photoUrls:string[]}){
+export async function saveDatingProfile(userId:number,input:{dateOfBirth:string;gender:string;interestedIn:string[];intention:string;bio:string;cityLabel:string;education:string;work:string;pets:string;loveLanguage:string;distanceUnit:"km"|"mi";maxDistance:number;latitude?:number|null;longitude?:number|null;photoUrls:string[]}){
  if(ageFromDob(input.dateOfBirth)<18)throw new Error("Dating is only available to adults aged 18 and over.");
  if(input.photoUrls.length>5)throw new Error("You can add up to five profile photos.");
  if((input.latitude==null)!==(input.longitude==null))throw new Error("Location coordinates are incomplete.");
  const user=await request<DbUser[]>("tp_chat_users",{query:`select=id&id=eq.${userId}&limit=1`});if(!user[0])throw new Error("Account not found.");
- const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,is_moderated:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+ const values={user_id:userId,date_of_birth:input.dateOfBirth,gender:input.gender,interested_in:input.interestedIn,intention:input.intention,bio:input.bio.trim(),city_label:input.cityLabel.trim(),education:input.education.trim(),work:input.work.trim(),pets:input.pets,love_language:input.loveLanguage,distance_unit:input.distanceUnit,max_distance:input.maxDistance,latitude:input.latitude??null,longitude:input.longitude??null,photo_urls:input.photoUrls,is_active:true,is_moderated:true,accepted_adult_terms_at:new Date().toISOString(),updated_at:new Date().toISOString()};
  await request("tp_chat_dating_profiles",{method:"POST",query:"on_conflict=user_id",body:values,prefer:"resolution=merge-duplicates,return=minimal"});
  const saved=await myDatingProfile(userId);
  if(!saved)throw new Error("Your profile could not be confirmed after saving. Please try again.");
  return saved;
 }
 export async function myDatingProfile(userId:number){
- const rows=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,photo_urls,is_active,is_moderated&user_id=eq.${userId}&limit=1`});
- const p=rows[0];return p?{userId:p.user_id,dateOfBirth:p.date_of_birth,gender:p.gender,interestedIn:p.interested_in,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,isActive:p.is_active,isModerated:p.is_moderated}:null;
+ const rows=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,education,work,pets,love_language,distance_unit,max_distance,photo_urls,is_active,is_moderated&user_id=eq.${userId}&limit=1`});
+ const p=rows[0];return p?{userId:p.user_id,dateOfBirth:p.date_of_birth,gender:p.gender,interestedIn:p.interested_in,intention:p.intention,bio:p.bio,cityLabel:p.city_label,education:p.education||"",work:p.work||"",pets:p.pets||"no_preference",loveLanguage:p.love_language||"",distanceUnit:p.distance_unit||"km",maxDistance:p.max_distance??50,photoUrls:p.photo_urls,isActive:p.is_active,isModerated:p.is_moderated}:null;
 }
+function viewerLatForFilter(p:DatingProfileRow,mine:DatingProfileRow,location?:{latitude:number;longitude:number}){const lat=location?.latitude??mine.latitude,lon=location?.longitude??mine.longitude;return lat!=null&&lon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(lat,lon,p.latitude,p.longitude):null;}
 export async function discoverDatingProfiles(userId:number,location?:{latitude:number;longitude:number}){
- const mine=(await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,interested_in,latitude,longitude&user_id=eq.${userId}&limit=1`}))[0];
+ const mine=(await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,interested_in,latitude,longitude,distance_unit,max_distance&user_id=eq.${userId}&limit=1`}))[0];
  if(!mine)throw new Error("Create your dating profile before exploring people.");
  const [profiles,blocks,likes,matches]=await Promise.all([
-  (async()=>{const all:DatingProfileRow[]=[];for(let offset=0;;offset+=1000){const page=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=1000&offset="+offset});all.push(...page);if(page.length<1000)break;}return all;})(),
+  (async()=>{const all:DatingProfileRow[]=[];for(let offset=0;;offset+=1000){const page=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,education,work,pets,love_language,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=1000&offset="+offset});all.push(...page);if(page.length<1000)break;}return all;})(),
   request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(blocker_id.eq.${userId},blocked_id.eq.${userId})`}),
   request<Array<{to_user_id:number}>>("tp_chat_dating_likes",{query:`select=to_user_id&from_user_id=eq.${userId}`}),
   request<Array<{user_one_id:number;user_two_id:number}>>("tp_chat_dating_matches",{query:`select=user_one_id,user_two_id&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})`}),
  ]);
  const blocked=new Set(blocks.flatMap(b=>[b.blocker_id,b.blocked_id]));const liked=new Set(likes.map(x=>x.to_user_id));const matched=new Set(matches.map(m=>m.user_one_id===userId?m.user_two_id:m.user_one_id));
- const visible=profiles.filter(p=>p.user_id!==userId&&!blocked.has(p.user_id)&&!matched.has(p.user_id)&&!liked.has(p.user_id)&&p.is_active&&p.is_moderated&&ageFromDob(p.date_of_birth)>=18);
+ const maxKm=mine.distance_unit==="mi"?mine.max_distance*1.60934:mine.max_distance;
+ const visible=profiles.filter(p=>{if(p.user_id===userId||blocked.has(p.user_id)||matched.has(p.user_id)||liked.has(p.user_id)||!p.is_active||!p.is_moderated||ageFromDob(p.date_of_birth)<18)return false;if(maxKm>=99999)return true;const distance=viewerLatForFilter(p,mine,location);return distance==null||distance<=maxKm;});
  const ids=visible.map(p=>p.user_id);const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:"select=id,name,avatar_url&id="+filterIn(ids)}):[];
  const viewerLat=location?.latitude??mine.latitude,viewerLon=location?.longitude??mine.longitude;
- return visible.map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;const u=users.find(x=>x.id===p.user_id);return{userId:p.user_id,name:u?.name||"Member",age:ageFromDob(p.date_of_birth),avatarUrl:u?.avatar_url||null,gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
+ return visible.map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;const u=users.find(x=>x.id===p.user_id);return{userId:p.user_id,name:u?.name||"Member",age:ageFromDob(p.date_of_birth),avatarUrl:u?.avatar_url||null,gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,education:p.education||"",work:p.work||"",pets:p.pets||"",loveLanguage:p.love_language||"",photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km)),distanceUnit:mine.distance_unit==="mi"?"mi":"km"};})
 ;
 }
 export async function likeDatingProfile(from:number,to:number){
