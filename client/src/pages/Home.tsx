@@ -52,7 +52,7 @@ const REASONS = [
   ["illegal", "Illegal or exploitative content"],
   ["other", "Other concern"],
 ] as const;
-type AdminTab = "post" | "settings" | "reports" | "admins";
+type AdminTab = "post" | "settings" | "reports" | "verification" | "admins";
 type SelectedMedia = { id: string; file: File; label: string };
 type BroadcastMedia = { url: string; label: string; type: "image" | "video"; fileName: string };
 const MEDIA_POST_PREFIX = "TP_MEDIA_V1:";
@@ -301,6 +301,8 @@ export default function Home() {
   const groupMessagesQuery = trpc.channel.groupMessages.useQuery(undefined, { enabled: signedIn, retry: 1, refetchInterval: 2000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const memberCountQuery = trpc.channel.memberCount.useQuery(undefined, { enabled: signedIn, refetchInterval: 30000, retry: 1 });
   const reportsQuery = trpc.channel.reports.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "reports" });
+  const verificationApplicationsQuery = trpc.dating.verificationApplications.useQuery(undefined, { enabled: signedIn && isAdmin && modal === "admin" && adminTab === "verification", refetchInterval: 10000 });
+  const reviewVerification = trpc.dating.reviewVerification.useMutation({ onSuccess: async result => { toast.success(result.status === "approved" ? "Member verified." : "Verification application rejected."); await verificationApplicationsQuery.refetch(); }, onError: error => toast.error(error.message) });
   const ownerStatusQuery = trpc.channel.ownerStatus.useQuery(undefined, { enabled: signedIn, retry: 1 });
   const isOwner = Boolean(ownerStatusQuery.data?.isOwner);
   const adminMembersQuery = trpc.channel.adminMembers.useQuery(undefined, { enabled: signedIn && isOwner && modal === "admin" && adminTab === "admins" });
@@ -635,7 +637,7 @@ export default function Home() {
     </Modal>}
 
     {modal === "admin" && isAdmin && <Modal title="Channel management" subtitle="You’re in control of what the channel publishes." onClose={() => setModal(null)} wide>
-      <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button>{isOwner && <button className={adminTab === "admins" ? "current" : ""} onClick={() => setAdminTab("admins")}><ShieldCheck size={15} /> Admins</button>}</div>
+      <div className="admin-tabs"><button className={adminTab === "post" ? "current" : ""} onClick={() => setAdminTab("post")}><Send size={15} /> Publish</button><button className={adminTab === "settings" ? "current" : ""} onClick={() => setAdminTab("settings")}><Settings2 size={15} /> Profile</button><button className={adminTab === "reports" ? "current" : ""} onClick={() => setAdminTab("reports")}><Flag size={15} /> Reports</button><button className={adminTab === "verification" ? "current" : ""} onClick={() => setAdminTab("verification")}><BadgeCheck size={15} /> Verification</button>{isOwner && <button className={adminTab === "admins" ? "current" : ""} onClick={() => setAdminTab("admins")}><ShieldCheck size={15} /> Admins</button>}</div>
       {adminTab === "post" && <form className="admin-form" onSubmit={publishBroadcast}><div className="admin-composer-head"><Icon src={channel?.avatarUrl} version={channel?.updatedAt} /><div><strong>Trending Now</strong><span><span className="signal-dot" /> Posting as admin</span></div></div><label className="field-label" htmlFor="post-composer">{editingPostId !== null ? "Edit broadcast caption" : "Broadcast caption"}</label><textarea id="post-composer" maxLength={3000} rows={5} value={postText} onChange={event => setPostText(event.target.value)} placeholder="Add a short update or describe this collection…" />
         <div className="media-picker-panel"><div className="media-picker-top"><div><strong>Photos & videos</strong><p>Add up to 12 items to one broadcast. Each item gets its own open and download links.</p></div><label className="media-select-button"><ImagePlus size={15} /> Add media<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={event => { addMediaFiles(event.target.files); event.currentTarget.value = ""; }} /></label></div>
           {editingMedia.length > 0 && <div className="existing-media-note"><strong>{editingMedia.length} existing media item(s)</strong><span>These stay attached when you save this edit.</span></div>}
@@ -645,6 +647,17 @@ export default function Home() {
         <label className="field-label" htmlFor="channel-bio">Bio <span>{bio.length}/240</span></label><input id="channel-bio" maxLength={240} value={bio} onChange={event => setBio(event.target.value)} placeholder="A short line about your channel" />
         <label className="field-label" htmlFor="channel-description">Description <span>{description.length}/800</span></label><textarea id="channel-description" maxLength={800} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell members what to expect from this channel" />
         <div className="composer-bottom"><span>Channel name stays Trending Now.</span><Button className="modal-primary" disabled={saveSettings.isPending}><Check size={15} /> {saveSettings.isPending ? "Saving…" : "Save profile"}</Button></div></form>}
+
+      {adminTab === "verification" && <div className="admin-form">
+        <div className="admin-members-intro"><strong>Dating verification applications</strong><p>Review the member’s dating profile before granting a lifetime blue badge and priority placement. Payment is already verified by Paystack.</p></div>
+        {verificationApplicationsQuery.isLoading ? <p>Loading applications…</p> : (verificationApplicationsQuery.data || []).length === 0 ? <p>No pending verification applications.</p> : <div className="admin-members-list">{verificationApplicationsQuery.data!.map((application:any) => <article key={application.userId} className="admin-member-row" style={{alignItems:"flex-start",gap:12}}>
+          <MemberAvatar name={application.name} src={application.avatarUrl}/>
+          <div style={{flex:1,minWidth:0}}><strong>{application.name}</strong><p>{application.city_label || "Location not shared"} · {application.email}</p><p>{application.bio || "No profile bio"} </p><p><small>Paystack reference: {application.paymentReference}</small></p>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}>{(application.photo_urls || []).map((url:string,index:number)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={"Profile photo "+(index+1)} style={{width:64,height:64,objectFit:"cover",borderRadius:8}}/></a>)}</div>
+            <div style={{display:"flex",gap:8,marginTop:12}}><Button className="modal-primary" disabled={reviewVerification.isPending} onClick={()=>reviewVerification.mutate({userId:application.userId,approve:true})}><Check size={14}/> Approve & verify</Button><Button className="outline-button" disabled={reviewVerification.isPending} onClick={()=>reviewVerification.mutate({userId:application.userId,approve:false})}><X size={14}/> Reject</Button></div>
+          </div>
+        </article>)}</div>}
+      </div>}
       {adminTab === "admins" && isOwner && <div className="admin-members-panel">
         <div className="admin-members-intro"><strong>Manage administrators</strong><p>Promote existing channel members to admins or remove their admin access. Only the owner can change these roles.</p></div>
         {adminMembersQuery.isLoading ? <div className="empty-reports"><div className="loading-spinner" /></div> : adminMembersQuery.isError ? <p className="admin-members-empty">Could not load members. Try again.</p> : <div className="admin-members-list">{(adminMembersQuery.data ?? []).map(member => <article className="admin-member-row" key={member.id}>
