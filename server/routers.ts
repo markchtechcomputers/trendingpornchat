@@ -284,7 +284,7 @@ export const appRouter = router({
       pets:z.enum(["no_preference","have_pets","love_pets","no_pets","allergic"]).default("no_preference"),
       loveLanguage:z.enum(["","words","quality_time","gifts","acts","touch"]).default(""),
       distanceUnit:z.enum(["km","mi"]).default("km"),
-      maxDistance:z.number().min(5).max(99999).default(50),
+      maxDistance:z.number().min(1).max(99999).default(50),
       latitude:z.number().min(-90).max(90).nullable().optional(),
       longitude:z.number().min(-180).max(180).nullable().optional(),
       photoUrls:z.array(z.string().min(1).max(2048).refine(v=>v.startsWith("/chat-media/")&&!v.includes(".."),"Profile photos must be uploaded to Trending Now storage.")).max(5),
