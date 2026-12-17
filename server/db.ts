@@ -751,11 +751,11 @@ export async function reportDatingUser(reporter:number,reported:number,reason:st
  await request("tp_chat_dating_reports",{method:"POST",body:{reporter_id:reporter,reported_user_id:reported,reason,details},prefer:"return=minimal"});
  return {success:true};
 }
-export async function recordPaystackDatingCharge(input:{eventKey:string;eventType:string;reference:string;email:string;amount:number;currency:string;customerCode?:string|null;subscriptionCode?:string|null;planCode?:string|null;periodEnd?:string|null}){
+export async function recordPaystackDatingCharge(input:{eventKey:string;eventType:string;reference:string;email:string;amount:number;currency:string;customerCode?:string|null;subscriptionCode?:string|null;planCode?:string|null;periodEnd?:string|null;userId?:number|null}){
  const email=input.email.trim().toLowerCase();
  if(input.amount!==19000||input.currency!=="KES"||!email||!input.reference)return {granted:false,reason:"payment_mismatch" as const};
  const matching=await request<DbUser[]>("tp_chat_users",{query:`select=id,email&email=ilike.${encodeURIComponent(email)}&limit=2`});
- if(matching.length!==1)return {granted:false,reason:"account_email_not_unique_or_found" as const};
+ if(matching.length!==1||(input.userId!=null&&matching[0].id!==input.userId))return {granted:false,reason:"account_email_not_unique_or_found" as const};
  const user=matching[0];
  const inserted=await request<Array<{id:number}>>("tp_chat_dating_paystack_events",{method:"POST",query:"on_conflict=event_key",body:{event_key:input.eventKey,event_type:input.eventType},prefer:"resolution=ignore-duplicates,return=representation"});
  if(!inserted.length)return {granted:false,reason:"duplicate_event" as const};
@@ -763,7 +763,7 @@ export async function recordPaystackDatingCharge(input:{eventKey:string;eventTyp
  const current=await request<DatingSubscriptionRow[]>("tp_chat_dating_subscriptions",{query:`select=user_id,email,status,current_period_end,subscription_code&user_id=eq.${user.id}&limit=1`});
  const previousEnd=current[0]?.current_period_end?new Date(current[0].current_period_end):null;
  const end=previousEnd&&previousEnd.getTime()>periodEnd.getTime()?previousEnd:periodEnd;
- await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode||null,plan_code:input.planCode||null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
+ await request("tp_chat_dating_subscriptions",{method:"POST",query:"on_conflict=user_id",body:{user_id:user.id,email,provider:"paystack",customer_code:input.customerCode||null,subscription_code:input.subscriptionCode??current[0]?.subscription_code??null,plan_code:input.planCode??current[0]?.plan_code??null,status:"active",current_period_start:new Date(now).toISOString(),current_period_end:end.toISOString(),last_payment_reference:input.reference,updated_at:new Date().toISOString()},prefer:"resolution=merge-duplicates,return=minimal"});
  return {granted:true,reason:null,userId:user.id,expiresAt:end.toISOString()};
 }
 
