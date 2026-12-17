@@ -720,9 +720,9 @@ export async function datingMessages(matchId:number,userId:number){
  const rows=await request<Array<{id:number;match_id:number;sender_id:number;content:string;created_at:string}>>("tp_chat_dating_messages",{query:`select=id,match_id,sender_id,content,created_at&match_id=eq.${matchId}&order=created_at.asc&limit=300`});
  return Promise.all(rows.map(async r=>{
   if(r.content.startsWith(DATING_IMAGE_PREFIX)){
-   try{const image=JSON.parse(r.content.slice(DATING_IMAGE_PREFIX.length)) as {storageKey:string;mime:string};const imageUrl=await storageGetSignedUrl(image.storageKey,300);return{id:r.id,senderId:r.sender_id,content:"",imageUrl,createdAt:r.created_at};}catch{return{id:r.id,senderId:r.sender_id,content:"[Photo unavailable]",createdAt:r.created_at};}
+   try{const image=JSON.parse(r.content.slice(DATING_IMAGE_PREFIX.length)) as {storageKey:string;mime:string};const imageUrl=await storageGetSignedUrl(image.storageKey,300);return{id:r.id,senderId:r.sender_id,content:"",imageUrl,createdAt:r.created_at};}catch{return{id:r.id,senderId:r.sender_id,content:"[Photo unavailable]",imageUrl:undefined,createdAt:r.created_at};}
   }
-  return{id:r.id,senderId:r.sender_id,content:r.content,createdAt:r.created_at};
+  return{id:r.id,senderId:r.sender_id,content:r.content,imageUrl:undefined,createdAt:r.created_at};
  }));
 }
 export async function sendDatingMessage(matchId:number,userId:number,content:string){
