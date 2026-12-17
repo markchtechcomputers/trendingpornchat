@@ -479,8 +479,7 @@ export default function Home() {
       <div className="rail-label">YOUR BROADCASTS</div>
       <button className="rail-channel active"><Icon src={TRENDING_NOW_CHANNEL_ICON} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>Broadcasts + group chat</small></span><span className="rail-live" /></button>
       <Link href="/community" className="community-rail-link"><Users size={15} /> Community chat <span>Open</span></Link>
-      <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>Admin-controlled group chat and broadcasts.</p></div></div>
-      <div className="rail-bottom"><div className="age-pill"><span className="signal-dot" /> 18+ CHANNEL</div><span>Members react, admins publish.</span></div>
+      <div className="rail-bottom" />
     </aside>
 
     <section className="feed-column">
