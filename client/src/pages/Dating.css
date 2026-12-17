@@ -95,3 +95,19 @@
 .dating-photo-grid>div img{display:block}
 .dating-upload:has(input:disabled){opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.dating-profile-form{padding:15px}.dating-form-grid{grid-template-columns:1fr}.dating-photo-section{align-items:flex-start;flex-direction:column}.dating-photo-grid>div{width:76px;height:76px}}
+
+/* Swipeable dating discovery cards and multi-photo previews */
+.dating-card-grid{display:flex;align-items:stretch;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding:4px;padding:4px 4px 16px;max-width:1100px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.dating-card-grid>.dating-person-card{flex:0 0 clamp(260px,32vw,330px);scroll-snap-align:start}
+.dating-person-photo{height:310px;touch-action:pan-y;overflow:hidden}
+.dating-person-photo img{display:block;user-select:none;-webkit-user-drag:none}
+.dating-photo-nav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:42px;border:0;border-radius:9px;background:rgba(12,18,30,.55);color:#fff;font-size:27px;line-height:1;cursor:pointer}
+.dating-photo-nav.prev{left:9px}.dating-photo-nav.next{right:9px}
+.dating-photo-nav:disabled{opacity:.25;cursor:default}
+.dating-photo-dots{position:absolute;top:9px;left:10px;right:10px;display:flex;gap:4px}
+.dating-photo-dots button{height:3px;flex:1;border:0;border-radius:9px;background:rgba(255,255,255,.48);padding:0}
+.dating-photo-dots button.active{background:#fff}
+.dating-photo-count{position:absolute;right:10px;bottom:10px;padding:4px 7px;border-radius:20px;background:rgba(12,18,30,.65);color:#fff;font-size:10px}
+.dating-person-info h3{font-size:19px}
+.dating-person-bio{min-height:52px}
+@media(max-width:600px){.dating-card-grid{margin-left:-3px;margin-right:-3px;padding-right:20px}.dating-card-grid>.dating-person-card{flex-basis:min(84vw,340px)}.dating-person-photo{height:330px}}
