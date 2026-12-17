@@ -664,7 +664,7 @@ export async function discoverDatingProfiles(userId:number,location?:{latitude:n
  const mine=(await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:`select=user_id,gender,interested_in,latitude,longitude&user_id=eq.${userId}&limit=1`}))[0];
  if(!mine)throw new Error("Create your dating profile before exploring people.");
  const [profiles,blocks,likes,matches]=await Promise.all([
-  request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=300"}),
+  (async()=>{const all:DatingProfileRow[]=[];for(let offset=0;;offset+=1000){const page=await request<DatingProfileRow[]>("tp_chat_dating_profiles",{query:"select=user_id,date_of_birth,gender,interested_in,intention,bio,city_label,latitude,longitude,photo_urls,is_active,is_moderated&is_active=eq.true&is_moderated=eq.true&limit=1000&offset="+offset});all.push(...page);if(page.length<1000)break;}return all;})(),
   request<Array<{blocker_id:number;blocked_id:number}>>("tp_chat_dating_blocks",{query:`select=blocker_id,blocked_id&or=(blocker_id.eq.${userId},blocked_id.eq.${userId})`}),
   request<Array<{to_user_id:number}>>("tp_chat_dating_likes",{query:`select=to_user_id&from_user_id=eq.${userId}`}),
   request<Array<{user_one_id:number;user_two_id:number}>>("tp_chat_dating_matches",{query:`select=user_one_id,user_two_id&status=eq.active&or=(user_one_id.eq.${userId},user_two_id.eq.${userId})`}),
@@ -674,7 +674,7 @@ export async function discoverDatingProfiles(userId:number,location?:{latitude:n
  const ids=visible.map(p=>p.user_id);const users=ids.length?await request<DbUser[]>("tp_chat_users",{query:"select=id,name,avatar_url&id="+filterIn(ids)}):[];
  const viewerLat=location?.latitude??mine.latitude,viewerLon=location?.longitude??mine.longitude;
  return visible.map(p=>{const km=viewerLat!=null&&viewerLon!=null&&p.latitude!=null&&p.longitude!=null?kmBetween(viewerLat,viewerLon,p.latitude,p.longitude):null;const u=users.find(x=>x.id===p.user_id);return{userId:p.user_id,name:u?.name||"Member",age:ageFromDob(p.date_of_birth),avatarUrl:u?.avatar_url||null,gender:p.gender,intention:p.intention,bio:p.bio,cityLabel:p.city_label,photoUrls:p.photo_urls,distanceKm:km==null?null:Math.max(1,Math.round(km))};})
- .slice(0,100);
+;
 }
 export async function likeDatingProfile(from:number,to:number){
  if(from===to)throw new Error("You cannot like your own profile.");
