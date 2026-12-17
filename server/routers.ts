@@ -317,7 +317,12 @@ export const appRouter = router({
     like: protectedProcedure.input(z.object({userId:z.number().int().positive()})).mutation(async({ctx,input})=>{
       try{
         const result=await likeDatingProfile(ctx.user.id,input.userId);
-        if(result.matched)await sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId},undefined,[input.userId]);
+        if(result.matched){
+          await Promise.all([
+            sendPushSafely({title:"It's a match!",body:(ctx.user.name||"Someone")+" liked you back. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId+"-recipient"},undefined,[input.userId]),
+            sendPushSafely({title:"It's a match!",body:"You have a new mutual match. Open Dating to say hello.",url:"/",tag:"dating-match-"+result.matchId+"-you"},undefined,[ctx.user.id]),
+          ]);
+        }
         return result;
       }catch(e){throw new TRPCError({code:"FORBIDDEN",message:e instanceof Error?e.message:"Could not like profile"});}
     }),
