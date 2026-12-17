@@ -185,3 +185,7 @@
 .dating-payment-divider:before,.dating-payment-divider:after{content:"";height:1px;flex:1;background:var(--border,#e3e8f0)}
 .dating-mobile-money-button{background:#087c58}
 .dating-mobile-money-button:hover{background:#066647}
+
+
+/* Compact icon-only profile shortcut in the dating header. */
+.dating-profile-button.dating-profile-icon-only{width:42px;min-width:42px;height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
