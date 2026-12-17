@@ -8,7 +8,7 @@ import { Link } from "wouter";
 import { currentSession, isPasswordRecovery, signInWithGoogleCredential, mountTurnstileWidget } from "@/lib/supabaseAuth";
 import { BACKGROUND_THEMES, useTheme } from "@/contexts/ThemeContext";
 import SharedLink from "@/components/SharedLink";
-import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
+import { ArrowDownToLine, BadgeCheck, Check, Copy, Download, FileVideo, Flag, Flame, ImagePlus, Link2, LockKeyhole, LogOut, MessageCircle, Moon, MoreHorizontal, Pencil, Radio, Send, Settings2, Sun, ShieldAlert, ShieldCheck, Trash2, X, Users, Eye, EyeOff, Mail, KeyRound, Bell, MapPin } from "lucide-react";
 
 
 declare global {
@@ -479,8 +479,7 @@ export default function Home() {
       <div className="rail-label">YOUR BROADCASTS</div>
       <button className="rail-channel active"><Icon src={TRENDING_NOW_CHANNEL_ICON} /><span className="rail-channel-copy"><strong>Trending Now</strong><small>Broadcasts + group chat</small></span><span className="rail-live" /></button>
       <Link href="/community" className="community-rail-link"><Users size={15} /> Community chat <span>Open</span></Link>
-      <div className="rail-note"><span className="rail-note-mark"><Flame size={16} /></span><div><strong>Only the signal.</strong><p>Admin-controlled group chat and broadcasts.</p></div></div>
-      <div className="rail-bottom"><div className="age-pill"><span className="signal-dot" /> 18+ CHANNEL</div><span>Members react, admins publish.</span></div>
+      <div className="rail-bottom" />
     </aside>
 
     <section className="feed-column">
@@ -551,7 +550,6 @@ export default function Home() {
               })())}
           </div>
         </section>
-        <div className="feed-bottom-note"><span className="signal-dot" /> You’re all caught up</div>
       </div>
       {!groupChatStatusReady ? <div className="group-message-composer is-loading" aria-live="polite"><span className="group-loading-indicator" /> <span>Checking group chat…</span></div> : groupChatOpen ? <form className="group-message-composer" onSubmit={event => { event.preventDefault(); if (groupMessageText.trim()) sendGroupMessage.mutate({ content: groupMessageText.trim() }); }}>
         <input aria-label="Write a group message" maxLength={2000} value={groupMessageText} onChange={event => setGroupMessageText(event.target.value)} placeholder="Write a message to the group…" />
@@ -576,7 +574,16 @@ export default function Home() {
             <Button className="modal-primary" disabled={saveProfile.isPending || profileName.trim().length < 2 || profileName.trim() === (auth.user?.name || "").trim()}><Check size={15} /> {saveProfile.isPending ? "Saving…" : "Save profile"}</Button>
           </form>
         </section>
-                <section className="settings-section appearance-section">
+                <section className="settings-section">
+          <div className="settings-section-heading"><div><strong>Notifications &amp; location</strong><p>Manage alerts and control whether your approximate dating distance can update.</p></div><span className="settings-section-icon"><Bell size={17} /></span></div>
+          <div className="settings-action-list">
+            <Link href="/community?tab=dating&profile=1" onClick={() => setModal(null)}>
+              <MapPin size={16} /><span><strong>Location</strong><small>Manage live location sharing and approximate distance in your dating profile.</small></span><MoreHorizontal size={16} />
+            </Link>
+          </div>
+          <p className="settings-inline-note">Match alerts are sent as push notifications when notifications are enabled on your installed app.</p>
+        </section>
+        <section className="settings-section appearance-section">
           <div className="settings-section-heading"><div><strong>Background themes</strong><p>Choose a look for your app. Your choice is saved on this device.</p></div><span className="settings-section-icon"><Sun size={17} /></span></div>
           <div className="background-theme-grid" role="group" aria-label="Choose background theme">
             {BACKGROUND_THEMES.map(option => <button type="button" key={option.id} className={backgroundTheme === option.id ? "background-theme-option selected" : "background-theme-option"} onClick={() => setBackgroundTheme(option.id)} aria-pressed={backgroundTheme === option.id}>
