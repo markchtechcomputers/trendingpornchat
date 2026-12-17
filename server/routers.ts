@@ -180,31 +180,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
-    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month"})),
-    initializePayment: protectedProcedure.mutation(async ({ctx}) => {
-      const email = ctx.user.email?.trim().toLowerCase();
-      if (!email) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Add an email address to your Trending Now account before subscribing." });
-      if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Paystack is not configured yet. Please try again later." });
-      if (!ENV.paystackDatingPlanCode) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The monthly dating plan is not configured yet." });
-      const response = await fetch("https://api.paystack.co/transaction/initialize", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + ENV.paystackSecretKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          email,
-          amount: 19000,
-          currency: "KES",
-          plan: ENV.paystackDatingPlanCode,
-          metadata: { app: "Trending Now", purpose: "dating_chat_subscription", user_id: ctx.user.id },
-        }),
-        signal: AbortSignal.timeout(15000),
-      });
-      const result = await response.json() as { status?: boolean; message?: string; data?: { access_code?: string; reference?: string } };
-      if (!response.ok || !result.status || !result.data?.access_code || !result.data?.reference) {
-        console.error("[Paystack] Dating transaction initialization failed:", result.message || response.status);
-        throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Paystack could not start checkout. Please try again." });
-      }
-      return { accessCode: result.data.access_code, reference: result.data.reference };
-    }),
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,email:ctx.user.email?.trim().toLowerCase()||"",publicKey:ENV.paystackPublicKey,planCode:ENV.paystackDatingPlanCode,...(await datingSubscriptionStatus(ctx.user.id)),monthlyPrice:"KES 190/month"})),
     initializeMobileMoneyPayment: protectedProcedure.input(z.object({
       phone: z.string().trim().min(9).max(16),
       provider: z.enum(["mpesa", "atl"]),

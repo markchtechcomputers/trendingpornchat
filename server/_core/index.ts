@@ -135,8 +135,9 @@ async function startServer() {
         return res.status(200).json({ received: true, granted: mobileResult.granted, reason: mobileResult.reason || null });
       }
       const transactionPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
+      const metadataUserId = Number(metadata.user_id);
       if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
-      if (!email || amount !== 19000 || currency !== "KES" || (transactionPlanCode && transactionPlanCode !== ENV.paystackDatingPlanCode)) {
+      if (metadata.purpose !== "dating_chat_subscription" || !Number.isSafeInteger(metadataUserId) || metadataUserId <= 0 || !email || amount !== 19000 || currency !== "KES" || (transactionPlanCode && transactionPlanCode !== ENV.paystackDatingPlanCode)) {
         console.warn("[Paystack] Dating payment rejected: amount, currency, or customer email did not match.");
         return res.status(200).json({ received: true, eligible: false });
       }
@@ -170,6 +171,7 @@ async function startServer() {
         subscriptionCode,
         planCode: payment.plan?.plan_code || data.plan?.plan_code || null,
         periodEnd: subscription.next_payment_date || null,
+        userId: metadataUserId,
       });
       if (!result.granted && result.reason === "account_email_not_unique_or_found") {
         console.warn("[Paystack] Matching Trending Now account not found for payment email.");
