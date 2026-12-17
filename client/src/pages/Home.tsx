@@ -113,8 +113,9 @@ async function readFileAsDataUrl(file: File): Promise<string> {
   return `data:${mime};base64,${base64.join("")}`;
 }
 
-function Icon({ src = "/channel-avatar.png", className = "" }: { src?: string; className?: string }) {
-  return <img src={src || "/channel-avatar.png"} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
+const TRENDING_NOW_CHANNEL_ICON = "https://chat.trendingporn.top/chat-media/channel/avatar-1797453088767_0c6f07c3.jpg";
+function Icon({ src = TRENDING_NOW_CHANNEL_ICON, className = "" }: { src?: string; className?: string }) {
+  return <img src={src || TRENDING_NOW_CHANNEL_ICON} alt="Trending Now channel icon" className={`channel-icon ${className}`} />;
 }
 
 function MemberAvatar({ name, src, className = "", version }: { name?: string | null; src?: string | null; className?: string; version?: string | number | Date | null }) {
@@ -484,7 +485,7 @@ export default function Home() {
 
     <section className="feed-column">
       <header className="feed-header"><div className="header-channel"><Icon src={channel?.avatarUrl} /><div><div className="channel-title-row"><h1>Trending Now</h1><span className="meta-verified-badge" role="img" aria-label="Official Trending Now verified channel" title="Verified channel"><Check size={13} strokeWidth={3.4} /></span></div><p><span className="signal-dot" /> Official channel <span className="separator-dot">·</span> {memberCountQuery.data ?? "—"} members</p></div></div>
-        <div className="header-actions"><Link href="/community" className="app-section-link desktop-community-link"><Users size={15} /> Community</Link><Link href="/community" className="mobile-community-link" aria-label="Open Community chat"><Users size={16} /><span>Community</span></Link><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
+        <div className="header-actions"><Link href="/community" className="app-section-link desktop-community-link"><Users size={15} /> Community</Link><Link href="/community" className="mobile-community-link" aria-label="Open Community chat"><Users size={16} /><span>Community</span></Link><button className="outline-button profile-settings-button" onClick={() => setModal("settings")}><MemberAvatar name="Trending Now" src={TRENDING_NOW_CHANNEL_ICON} /><span>Profile</span></button><button className="icon-button theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
       </header>
       <div className="feed-intro"><div className="intro-copy"><span className="eyebrow">BROADCAST CHANNEL</span><h2>{channel?.bio || "One channel. The pulse of now."}</h2><p>{channel?.description || "A curated broadcast from Trending Now."}</p></div><button className="info-button" onClick={openShare}><MoreHorizontal size={20} /></button></div>
       <div className="feed-scroll" ref={feedScrollRef} onScroll={handleFeedScroll}>
@@ -560,7 +561,7 @@ export default function Home() {
     </section>
 
     <aside className="detail-rail"><div className="detail-top"><span className="eyebrow">CHANNEL DETAILS</span><button className="icon-button" onClick={openShare} aria-label="Share channel"><Link2 size={17} /></button></div><div className="detail-avatar-wrap"><Icon src={channel?.avatarUrl} className="detail-avatar" /><span className="avatar-live" /></div><h2>Trending Now</h2><p className="detail-bio">{channel?.bio || "One channel. The pulse of now."}</p><div className="detail-divider" /><span className="detail-label">ABOUT THIS CHANNEL</span><p className="detail-description">{channel?.description || "A curated broadcast from Trending Now."}</p><div className="detail-status"><span className="signal-dot" /><span>{memberCountQuery.data ?? "—"} channel members</span></div><button className="share-wide" onClick={openShare}><Link2 size={16} /> Share channel</button><div className="detail-safety"><ShieldCheck size={17} /><div><strong>Keep it respectful</strong><p>Report anything that appears underage, non-consensual, or illegal. Admins review reports.</p></div></div>
-      <div className="detail-user"><MemberAvatar name={auth.user?.name || auth.user?.email} src={auth.user?.avatarUrl} version={auth.user?.updatedAt} /><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
+      <div className="detail-user"><MemberAvatar name="Trending Now" src={TRENDING_NOW_CHANNEL_ICON} /><div><strong>{auth.user?.name || "Member"}</strong><small>{isAdmin ? "Channel admin" : "Member"}</small></div><button className="settings-mini" aria-label="Open settings" onClick={() => setModal("settings")}><Settings2 size={16} /></button></div>
     </aside>
 
     {modal === "settings" && <Modal title="Settings" subtitle="Manage your profile, appearance and channel preferences." onClose={() => setModal(null)} wide>
