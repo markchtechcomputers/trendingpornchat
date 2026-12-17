@@ -84,3 +84,6 @@
 .dating-safety b{color:var(--foreground,#26344d)}
 @media(max-width:700px){.dating-root{padding:18px 13px 25px}.dating-header{align-items:flex-start}.dating-profile-button{font-size:0;padding:10px}.dating-profile-button svg{width:18px;height:18px}.dating-form-grid{grid-template-columns:1fr}.dating-matches-layout{grid-template-columns:1fr}.dating-match-list{border-right:0;border-bottom:1px solid var(--border,#e3e8f0);max-height:180px;overflow:auto}.dating-match-chat{min-height:350px}.dating-person-photo{height:190px}.dating-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dating-person-info{padding:10px}.dating-person-info h3{font-size:14px}.dating-person-bio{font-size:11px}.dating-tabs{gap:2px}.dating-tabs button{padding:8px 9px;font-size:11px}.dating-discover-tools{align-items:flex-start}.dating-discover-tools button{font-size:11px;padding:8px}}
 @media(max-width:390px){.dating-card-grid{grid-template-columns:1fr}.dating-person-photo{height:240px}.dating-tabs button{gap:4px}.dating-tabs button svg{width:14px}}
+
+.cm-shell.dating-mode{grid-template-columns:260px minmax(0,1fr)}
+@media(max-width:900px){.cm-shell.dating-mode{grid-template-columns:1fr}}
