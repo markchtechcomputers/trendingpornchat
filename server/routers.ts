@@ -180,7 +180,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => resolvePostReport(input.reportId, ctx.user.id)),
   }),
   dating: router({
-    paymentInfo: protectedProcedure.query(async ({ctx}) => ({...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
+    paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
     profile: protectedProcedure.query(({ctx})=>myDatingProfile(ctx.user.id)),
     saveProfile: protectedProcedure.input(z.object({
       dateOfBirth:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
