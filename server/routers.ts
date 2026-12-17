@@ -182,12 +182,14 @@ export const appRouter = router({
   dating: router({
     paymentInfo: protectedProcedure.query(async ({ctx}) => ({userId:ctx.user.id,...(await datingSubscriptionStatus(ctx.user.id)),paymentUrl:ENV.datingPaymentUrl,monthlyPrice:"KES 190/month"})),
     uploadPhoto: protectedProcedure.input(z.object({dataUrl:z.string().max(7_100_000)})).mutation(async({ctx,input})=>{
-      const match=/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+      const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
       if(!match)throw new TRPCError({code:"BAD_REQUEST",message:"Choose a JPG, PNG or WebP photo."});
       const mime=match[1],data=Buffer.from(match[2],"base64");
       if(!data.length||data.length>5*1024*1024)throw new TRPCError({code:"BAD_REQUEST",message:"Each profile photo must be 5 MB or smaller."});
-      const valid=(mime==="image/jpeg"&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff)||(mime==="image/png"&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||(mime==="image/webp"&&data.toString("ascii",0,4)==="RIFF"&&data.toString("ascii",8,12)==="WEBP");
-      if(!valid)throw new TRPCError({code:"BAD_REQUEST",message:"The photo file could not be verified."});
+      const isJpeg=mime==="image/jpeg"&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff;
+      const isPng=mime==="image/png"&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      const isWebp=mime==="image/webp"&&data.toString("ascii",0,4)==="RIFF"&&data.toString("ascii",8,12)==="WEBP";
+      if(!(isJpeg||isPng||isWebp))throw new TRPCError({code:"BAD_REQUEST",message:"The photo file could not be verified."});
       const ext=mime==="image/jpeg"?"jpg":mime.split("/")[1];
       const uploaded=await storagePutPublic("dating/profile-"+ctx.user.id+"-"+crypto.randomUUID()+"."+ext,data,mime);
       return {url:uploaded.url};
