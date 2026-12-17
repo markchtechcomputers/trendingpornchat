@@ -139,8 +139,8 @@
 .dating-person-photo img{
   width:100%;
   height:100%;
-  object-fit:cover;
-  object-position:50% 32%;
+  object-fit:contain;
+  object-position:center;
   background:#e8edf5;
 }
 .dating-photo-placeholder{min-height:100%}
@@ -155,7 +155,7 @@
   border:1px solid var(--border,#dfe4ed);
   background:#e8edf5;
 }
-.dating-photo-grid img{object-fit:cover;object-position:50% 32%}
+.dating-photo-grid img{object-fit:contain;object-position:center;background:#e8edf5}
 .dating-match-row img,.dating-chat-header img{flex:none;object-fit:cover;object-position:50% 32%}
 @media(max-width:600px){
   .dating-card-grid>.dating-person-card{flex-basis:min(84vw,340px)}
