@@ -220,6 +220,23 @@ export const appRouter = router({
       }
       return { reference: result.data.reference, status: result.data.status || "pending", displayText: result.data.display_text || "Check your phone and approve the payment prompt." };
     }),
+    verifyCardPayment: protectedProcedure.input(z.object({ reference: z.string().trim().min(8).max(100) })).mutation(async ({ ctx, input }) => {
+      if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment verification is temporarily unavailable." });
+      const response = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(input.reference), { headers: { Authorization: "Bearer " + ENV.paystackSecretKey, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const result = await response.json() as { status?: boolean; message?: string; data?: any };
+      if (!response.ok || !result.status || !result.data) throw new TRPCError({ code: "BAD_GATEWAY", message: result.message || "Could not verify card payment." });
+      const payment = result.data, metadata = payment.metadata && typeof payment.metadata === "object" ? payment.metadata : {};
+      const email = String(payment.customer?.email || "").trim().toLowerCase();
+      if (metadata.purpose !== "dating_chat_card_subscription" || Number(metadata.user_id) !== ctx.user.id || Number(payment.amount) !== 200 || String(payment.currency || "") !== "USD" || payment.channel === "mobile_money" || email !== ctx.user.email?.trim().toLowerCase()) throw new TRPCError({ code: "FORBIDDEN", message: "This transaction does not match the $2.00 USD card subscription for your account." });
+      const status = String(payment.status || "").toLowerCase();
+      if (status === "success") {
+        const recorded = await recordPaystackDatingCharge({ eventKey: "charge.success:" + String(payment.reference || input.reference), eventType: "charge.success", reference: String(payment.reference || input.reference), email, amount: Number(payment.amount), currency: String(payment.currency), customerCode: payment.customer?.customer_code || null, userId: ctx.user.id });
+        if (!recorded.granted) throw new TRPCError({ code: "PRECONDITION_FAILED", message: recorded.reason === "account_email_not_unique_or_found" ? "Payment succeeded, but your account could not be matched. Contact support." : "This payment could not activate your subscription. Contact support." });
+        return { status: "success" as const, accessGranted: true };
+      }
+      if (["failed", "abandoned", "reversed"].includes(status)) return { status: "failed" as const, accessGranted: false, message: payment.gateway_response || payment.message || "Payment was not completed." };
+      return { status: "pending" as const, accessGranted: false };
+    }),
     verifyMobileMoneyPayment: protectedProcedure.input(z.object({ reference: z.string().trim().min(8).max(100) })).mutation(async ({ ctx, input }) => {
       if (!ENV.paystackSecretKey) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Payment verification is temporarily unavailable." });
       const response = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(input.reference), {
