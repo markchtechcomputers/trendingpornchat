@@ -134,6 +134,28 @@ async function startServer() {
         }
         return res.status(200).json({ received: true, granted: mobileResult.granted, reason: mobileResult.reason || null });
       }
+      // One-time international card payments use USD 2.00 and do not require a recurring plan.
+      if (metadata.purpose === "dating_chat_card_subscription") {
+        const cardUserId = Number(metadata.user_id);
+        if (!email || !Number.isSafeInteger(cardUserId) || cardUserId <= 0 || amount !== 200 || currency !== "USD" || payment.channel !== "card") {
+          console.warn("[Paystack] Dating USD card payment rejected: metadata, channel, amount, or currency mismatch.");
+          return res.status(200).json({ received: true, eligible: false });
+        }
+        const cardResult = await recordPaystackDatingCharge({
+          eventKey: "charge.success:" + reference,
+          eventType: "charge.success",
+          reference,
+          email,
+          amount,
+          currency,
+          customerCode: payment.customer?.customer_code || data.customer?.customer_code || null,
+          userId: cardUserId,
+        });
+        if (!cardResult.granted && cardResult.reason === "account_email_not_unique_or_found") {
+          return res.status(503).json({ error: "Matching member account is not available yet." });
+        }
+        return res.status(200).json({ received: true, granted: cardResult.granted, reason: cardResult.reason || null });
+      }
       const transactionPlanCode = String(payment.plan?.plan_code || payment.plan?.plan || data.plan?.plan_code || "");
       const metadataUserId = Number(metadata.user_id);
       if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
