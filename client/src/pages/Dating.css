@@ -87,3 +87,11 @@
 
 .cm-shell.dating-mode{grid-template-columns:260px minmax(0,1fr)}
 @media(max-width:900px){.cm-shell.dating-mode{grid-template-columns:1fr}}
+
+/* Faster, clearer profile photo workflow */
+.dating-photo-grid>div.is-uploading{outline:2px solid #8aa9ef;outline-offset:2px}
+.dating-photo-uploading{position:absolute;left:4px;right:4px;bottom:4px;padding:4px 3px;border-radius:6px;background:rgba(15,23,42,.82);color:#fff;text-align:center;font-size:9px;font-weight:700}
+.dating-upload-progress{font-size:12px;color:var(--muted-foreground,#64748b);font-weight:600}
+.dating-photo-grid>div img{display:block}
+.dating-upload:has(input:disabled){opacity:.55;cursor:not-allowed}
+@media(max-width:600px){.dating-profile-form{padding:15px}.dating-form-grid{grid-template-columns:1fr}.dating-photo-section{align-items:flex-start;flex-direction:column}.dating-photo-grid>div{width:76px;height:76px}}
