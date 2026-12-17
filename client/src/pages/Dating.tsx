@@ -14,8 +14,22 @@ const intentions = [
 ] as const;
 const genders = [["woman","Woman"],["man","Man"],["nonbinary","Non-binary"],["other","Other"]] as const;
 const maxBirthDate = (() => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return d.toISOString().slice(0,10); })();
-function readDataUrl(file: File): Promise<string> {
-  return new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result||"")); reader.onerror=()=>reject(new Error("Photo could not be read.")); reader.readAsDataURL(file); });
+async function preparePhoto(file: File): Promise<string> {
+  const source = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Photo could not be read.")); };
+    image.src = url;
+  });
+  const scale = Math.min(1, 1600 / Math.max(source.naturalWidth, source.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Photo processing is unavailable in this browser.");
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 function distanceLabel(km: number | null) {
   if (km == null) return "Distance unavailable";
@@ -37,13 +51,13 @@ export default function Dating() {
   const [location,setLocation]=useState<{latitude:number;longitude:number}|null>(null);
   const [selectedMatch,setSelectedMatch]=useState<any>(null);
   const [message,setMessage]=useState("");
-  const [savingPhotos,setSavingPhotos]=useState(false);
+  const [savingPhotos,setSavingPhotos]=useState(false);\n  const [photoProgress,setPhotoProgress]=useState({done:0,total:0});
   const payQ=trpc.dating.paymentInfo.useQuery(undefined,{refetchInterval:15000});
   const profileQ=trpc.dating.profile.useQuery();
   const discoverQ=trpc.dating.discover.useQuery(location?{latitude:location.latitude,longitude:location.longitude}:{},{enabled:!!profileQ.data,refetchInterval:30000});
   const matchesQ=trpc.dating.matches.useQuery(undefined,{refetchInterval:15000});
   const messagesQ=trpc.dating.messages.useQuery({matchId:selectedMatch?.id||0},{enabled:!!selectedMatch&&!!payQ.data?.active,refetchInterval:4000});
-  const saveProfile=trpc.dating.saveProfile.useMutation({onSuccess:async()=>{toast.success("Your dating profile is ready.");await profileQ.refetch();await discoverQ.refetch();setTab("discover");},onError:e=>toast.error(e.message)});
+  const saveProfile=trpc.dating.saveProfile.useMutation({onSuccess:async()=>{toast.success("Your dating profile is saved.");await profileQ.refetch();void discoverQ.refetch();setTab("discover");},onError:e=>toast.error(e.message)});
   const upload=trpc.dating.uploadPhoto.useMutation();
   const like=trpc.dating.like.useMutation({onSuccess:async result=>{if(result.matched)toast.success("It's a match! You both liked each other.");else toast.success("Like sent.");await Promise.all([discoverQ.refetch(),matchesQ.refetch()]);},onError:e=>toast.error(e.message)});
   const send=trpc.dating.sendMessage.useMutation({onSuccess:async()=>{setMessage("");await messagesQ.refetch();},onError:e=>toast.error(e.message)});
@@ -54,9 +68,32 @@ export default function Dating() {
   const matches=matchesQ.data||[];
   const activeMessages=useMemo(()=>messagesQ.data||[],[messagesQ.data]);
   const requestLocation=()=>{if(!navigator.geolocation){toast.error("Location is not available in this browser.");return;}navigator.geolocation.getCurrentPosition(pos=>{setLocation({latitude:pos.coords.latitude,longitude:pos.coords.longitude});toast.success("Approximate distance is now enabled.");},()=>toast.error("Location permission was not granted. You can still browse by city."),{enableHighAccuracy:false,timeout:10000,maximumAge:300000});};
-  const addPhotos=async(files:FileList|null)=>{if(!files?.length)return;if(photoUrls.length+files.length>5){toast.error("You can add up to five photos.");return;}setSavingPhotos(true);try{const added:string[]=[];for(const file of Array.from(files)){if(!["image/jpeg","image/png","image/webp"].includes(file.type)){toast.error(file.name+": choose JPG, PNG or WebP.");continue;}if(file.size>5*1024*1024){toast.error(file.name+": photo must be 5 MB or smaller.");continue;}const uploaded=await upload.mutateAsync({dataUrl:await readDataUrl(file)});if(uploaded.url)added.push(uploaded.url);}setPhotoUrls(current=>[...current,...added].slice(0,5));}catch(e){toast.error(e instanceof Error?e.message:"Photo upload failed.");}finally{setSavingPhotos(false);}};
+  const addPhotos=async(files:FileList|null)=>{
+    if(!files?.length)return;
+    const chosen=Array.from(files).slice(0,Math.max(0,5-photoUrls.length));
+    if(!chosen.length){toast.error("You can add up to five photos.");return;}
+    if(chosen.length<files.length)toast.info("Only the first available photo slots were selected.");
+    const valid=chosen.filter(file=>["image/jpeg","image/png","image/webp"].includes(file.type)&&file.size<=12*1024*1024);
+    chosen.filter(file=>!valid.includes(file)).forEach(file=>toast.error(file.name+": choose JPG, PNG or WebP under 12 MB."));
+    if(!valid.length)return;
+    const previews=valid.map(file=>URL.createObjectURL(file));
+    setPhotoUrls(current=>[...current,...previews].slice(0,5));
+    setSavingPhotos(true);setPhotoProgress({done:0,total:valid.length});
+    await Promise.all(valid.map(async(file,index)=>{
+      try{
+        const uploaded=await upload.mutateAsync({dataUrl:await preparePhoto(file)});
+        if(!uploaded.url)throw new Error("Storage did not return a photo URL.");
+        setPhotoUrls(current=>current.map(url=>url===previews[index]?uploaded.url:url));
+      }catch(error){
+        setPhotoUrls(current=>current.filter(url=>url!==previews[index]));
+        URL.revokeObjectURL(previews[index]);
+        toast.error(file.name+": "+(error instanceof Error?error.message:"Upload failed."));
+      }finally{setPhotoProgress(current=>({...current,done:current.done+1}));}
+    }));
+    setSavingPhotos(false);
+  };
   const startProfile=()=>{if(myProfile){setDateOfBirth(myProfile.dateOfBirth);setGender(myProfile.gender as any);setInterestedIn(myProfile.interestedIn);setIntention(myProfile.intention as any);setBio(myProfile.bio);setCityLabel(myProfile.cityLabel);setPhotoUrls(myProfile.photoUrls);}setTab("profile");};
-  const submitProfile=(e:React.FormEvent)=>{e.preventDefault();if(!dateOfBirth||dateOfBirth>maxBirthDate){toast.error("Dating is only for people aged 18 and over.");return;}if(!interestedIn.length){toast.error("Choose at least one gender you are interested in.");return;}saveProfile.mutate({dateOfBirth,gender,interestedIn:interestedIn as any,intention,bio,cityLabel,photoUrls,latitude:location?.latitude??null,longitude:location?.longitude??null,confirmAdult:true});};
+  const submitProfile=(e:React.FormEvent)=>{e.preventDefault();if(!dateOfBirth||dateOfBirth>maxBirthDate){toast.error("Dating is only for people aged 18 and over.");return;}if(!interestedIn.length){toast.error("Choose at least one gender you are interested in.");return;}saveProfile.mutate({dateOfBirth,gender,interestedIn:interestedIn as any,intention,bio,cityLabel,photoUrls:photoUrls.filter(url=>url.startsWith("/chat-media/")),latitude:location?.latitude??null,longitude:location?.longitude??null,confirmAdult:true});};
   const chooseTab=(next:DatingTab)=>{setTab(next);setSelectedMatch(null);};
   return <div className="dating-root">
     <header className="dating-header"><div><span className="dating-eyebrow"><Sparkles size={13}/> TRENDING NOW · DATING</span><h1>Meet someone new.</h1><p>Discover adults nearby, make mutual matches and chat privately.</p></div><button className="dating-profile-button" onClick={startProfile}><UserRound size={16}/>{myProfile?"Edit profile":"Create profile"}</button></header>
@@ -69,10 +106,10 @@ export default function Dating() {
       <label>About you<textarea rows={4} maxLength={600} value={bio} onChange={e=>setBio(e.target.value)} placeholder="A little about yourself and what makes you smile…"/></label>
       <label>City or area<input maxLength={100} value={cityLabel} onChange={e=>setCityLabel(e.target.value)} placeholder="e.g. Westlands, Nairobi"/></label>
       <div className="dating-photo-section"><div><b>Profile photos</b><small>Up to 5 photos · JPG, PNG or WebP · 5 MB each</small></div><label className="dating-upload"><Upload size={16}/> Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={savingPhotos||photoUrls.length>=5} onChange={e=>void addPhotos(e.target.files)}/></label></div>
-      <div className="dating-photo-grid">{photoUrls.map((url,i)=><div key={url}><img src={url} alt={"Profile photo "+(i+1)}/><button type="button" onClick={()=>setPhotoUrls(old=>old.filter(x=>x!==url))} aria-label="Remove photo"><X size={14}/></button></div>)}</div>
+      <div className="dating-photo-grid">{photoUrls.map((url,i)=><div key={url} className={url.startsWith("blob:")?"is-uploading":""}><img src={url} alt={"Profile photo "+(i+1)}/>{url.startsWith("blob:")&&<span className="dating-photo-uploading">Uploading…</span>}<button type="button" onClick={()=>{if(url.startsWith("blob:"))URL.revokeObjectURL(url);setPhotoUrls(old=>old.filter(x=>x!==url));}} aria-label="Remove photo"><X size={14}/></button></div>)}</div>{savingPhotos&&<div className="dating-upload-progress" role="status">Saving photos securely… {photoProgress.done}/{photoProgress.total}</div>}
       <button type="button" className="dating-location-button" onClick={requestLocation}><MapPin size={16}/>{location?"Location enabled":"Allow approximate distance"}</button><small className="dating-privacy-note">Your exact coordinates are never shown to other members. Distance is displayed in broad ranges. Location is optional.</small>
       <label className="dating-adult-confirm"><input type="checkbox" required/> I confirm I am 18 or older and agree to use this feature respectfully.</label>
-      <button className="dating-primary" type="submit" disabled={saveProfile.isPending||savingPhotos}>{saveProfile.isPending?"Saving…":"Save dating profile"}</button>
+      <button className="dating-primary" type="submit" disabled={saveProfile.isPending||savingPhotos}>{saveProfile.isPending?"Saving profile…":"Save dating profile"}</button>
     </form>}
     {tab==="discover"&&(!myProfile?<div className="dating-empty"><Heart size={30}/><h2>Set up your dating profile</h2><p>Create a profile before discovering other members.</p><button className="dating-primary" onClick={startProfile}>Create my profile</button></div>:<><div className="dating-discover-tools"><span>{(discoverQ.data||[]).length} profiles to explore</span><button onClick={requestLocation}><MapPin size={15}/> {location?"Update distance":"Show approximate distance"}</button></div><div className="dating-card-grid">{(discoverQ.data||[]).map(person=><article className="dating-person-card" key={person.userId}><div className="dating-person-photo">{person.photoUrls?.[0]||person.avatarUrl?<img src={person.photoUrls?.[0]||person.avatarUrl||""} alt="Member profile"/>:<div className="dating-photo-placeholder"><UserRound size={42}/></div>}<span>{person.intention?.replaceAll("_"," ")}</span></div><div className="dating-person-info"><h3>{person.name}</h3><p>{person.cityLabel||"Location not shared"} · {distanceLabel(person.distanceKm)}</p><div className="dating-person-bio">{person.bio||"Say hello and get to know each other."}</div><div className="dating-card-actions"><button className="dating-like" onClick={()=>like.mutate({userId:person.userId})} disabled={like.isPending}><Heart size={16}/> Like</button><button className="dating-report" title="Report profile" onClick={()=>{const reason=prompt("Why are you reporting this profile? Enter: underage, harassment, fake_profile, nonconsensual or other.");if(reason&&["underage","harassment","fake_profile","nonconsensual","other"].includes(reason))report.mutate({userId:person.userId,reason:reason as any,details:""});else if(reason)toast.error("Choose one of the listed report reasons.");}}><ShieldAlert size={15}/></button><button className="dating-report" title="Block member" onClick={()=>{if(confirm("Block this member? They will no longer appear in your dating discovery or matches."))block.mutate({userId:person.userId});}}><X size={15}/></button></div></div></article>)}</div>{discoverQ.isLoading&&<div className="dating-empty">Loading profiles…</div>}{!discoverQ.isLoading&&(discoverQ.data||[]).length===0&&<div className="dating-empty"><Heart size={28}/><h2>No profiles to show just yet</h2><p>Try again later, or update your profile preferences.</p><button className="dating-secondary" onClick={startProfile}>Edit preferences</button></div>}</>)}
     {tab==="matches"&&<div className="dating-matches-layout"><div className="dating-match-list">{matches.length===0?<div className="dating-empty"><Heart size={28}/><h2>Your matches will appear here</h2><p>Like someone. If they like you back, it becomes a match.</p></div>:matches.map(m=><button className={"dating-match-row "+(selectedMatch?.id===m.id?"selected":"")} key={m.id} onClick={()=>setSelectedMatch(m)}><img src={m.photoUrls?.[0]||m.avatarUrl||"/channel-avatar.png"} alt=""/><span><b>{m.name}</b><small>{m.intention?.replaceAll("_"," ")||"Mutual match"}</small></span><Heart size={15}/></button>)}</div><section className="dating-match-chat">{!selectedMatch?<div className="dating-empty"><MessageCircle size={28}/><p>Select a match to continue.</p></div>:!active?<div className="dating-paywall"><Lock size={30}/><h2>Unlock your match chats</h2><p>Subscribe to Chat Premium for KES 190 per month to message all your mutual matches. Your subscription is checked securely by our server.</p><a className="dating-primary" href={payQ.data?.paymentUrl||"https://paystack.shop/pay/4p07am-01y"} target="_blank" rel="noreferrer">Subscribe with Paystack</a><small>Use the same email address as your Trending Now account. Access opens after Paystack confirms payment.</small><button className="dating-secondary" onClick={()=>void payQ.refetch()}><RefreshCw size={14}/> I have paid · Check status</button></div>:<><header className="dating-chat-header"><img src={selectedMatch.photoUrls?.[0]||selectedMatch.avatarUrl||"/channel-avatar.png"} alt=""/><div><b>{selectedMatch.name}</b><small>Mutual match</small></div><button onClick={()=>{if(confirm("Block this member and close the match?"))block.mutate({userId:selectedMatch.userId});}} title="Block member"><ShieldAlert size={16}/></button></header><div className="dating-chat-messages">{activeMessages.map(m=><div className={m.senderId===payQ.data?.userId?"mine":"theirs"} key={m.id}>{m.content}<small>{new Date(m.createdAt).toLocaleString()}</small></div>)}</div><form className="dating-chat-compose" onSubmit={e=>{e.preventDefault();if(message.trim())send.mutate({matchId:selectedMatch.id,content:message.trim()});}}><input value={message} onChange={e=>setMessage(e.target.value)} maxLength={4000} placeholder="Write a message…"/><button type="submit" disabled={!message.trim()||send.isPending}><MessageCircle size={16}/></button></form></>}</section></div>}
