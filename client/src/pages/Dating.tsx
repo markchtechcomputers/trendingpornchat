@@ -80,7 +80,7 @@ export default function Dating() {
   const upload=trpc.dating.uploadPhoto.useMutation();
   const like=trpc.dating.like.useMutation({onSuccess:async result=>{if(result.matched)toast.success("It's a match! You both liked each other.");else toast.success("Like sent.");await Promise.all([discoverQ.refetch(),matchesQ.refetch()]);},onError:e=>toast.error(e.message)});
   const send=trpc.dating.sendMessage.useMutation({onSuccess:async()=>{setMessage("");await messagesQ.refetch();},onError:e=>toast.error(e.message)});
-  const sendImage=trpc.dating.sendImage.useMutation({onSuccess:async()=>{toast.success("Photo sent.");await messagesQ.refetch();},onError:e=>toast.error(e.message)});
+  const sendImage=trpc.dating.sendImage.useMutation({onSuccess:async()=>{toast.success("Photo sent.");await messagesQ.refetch();}});
   const uploadChatImage=async(file?:File)=>{
     if(!file||!selectedMatch)return;
     if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024){toast.error("Choose a JPG, PNG or WebP image under 12 MB.");return;}
