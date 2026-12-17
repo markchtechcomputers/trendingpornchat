@@ -74,6 +74,7 @@ async function startServer() {
         const subscription = verified.data;
         const email = String(subscription?.customer?.email || data.customer?.email || "").trim().toLowerCase();
         const planCode = String(subscription?.plan?.plan_code || data.plan?.plan_code || "");
+        if (!ENV.paystackDatingPlanCode) return res.status(503).json({ error: "Dating Paystack plan code is not configured." });
         if (!verified.status || !email || planCode !== ENV.paystackDatingPlanCode || Number(subscription?.amount) !== 19000 || subscription?.plan?.currency !== "KES" || !["active","non-renewing"].includes(String(subscription?.status || ""))) {
           return res.status(200).json({ received: true, eligible: false, reason: "subscription_mismatch" });
         }
